@@ -1,71 +1,73 @@
 # esp32-c6-touch-fun
 
-Lustige Apps, festliche Demos und Hardware-Experimente für das **Waveshare ESP32-C6-Touch-LCD-1.47** (172×320 IPS-Touch-Display mit 6-Achsen-IMU) – komplett auf Deutsch.
+Fun apps, festive demos, and hardware experiments for the **Waveshare ESP32-C6-Touch-LCD-1.47** (172×320 IPS capacitive touch display with 6-axis IMU).
 
-## Hardware & verifizierte Pinbelegung
+> Note: Repository documentation is in English. The current on-device UI for `christmas_fun_box` and `hello_christmas` is localized in German (with full CP437 umlaut support for `ä, ö, ü, Ä, Ö, Ü, ß`).
 
-Das Board nutzt den **ESP32-C6FH8** (8 MB Flash, Wi-Fi 6, BT 5 LE) mit einem **JD9853**-Displaytreiber, einem kapazitiven **AXS5106L**-Touch-Controller und einer **QMI8658**-6-Achsen-IMU.
+## Hardware & Verified Pinout
 
-| Peripherie | Signal | GPIO | Hinweis |
+This board uses the **ESP32-C6FH8** (8 MB flash, Wi-Fi 6, BT 5 LE) with a **JD9853** display driver, **AXS5106L** capacitive touch controller, and **QMI8658** 6-axis IMU.
+
+| Peripheral | Signal | GPIO | Notes |
 | --- | --- | --- | --- |
-| **Display (JD9853, SPI)** | `LCD_SCK` | `1` | Geteilter SPI-Bus mit SD-Karte |
-| | `LCD_MOSI` | `2` | Geteilter SPI-Bus mit SD-Karte |
+| **Display (JD9853, SPI)** | `LCD_SCK` | `1` | Shared SPI bus with TF card |
+| | `LCD_MOSI` | `2` | Shared SPI bus with TF card |
 | | `LCD_CS` | `14` | |
 | | `LCD_DC` | `15` | |
 | | `LCD_RST` | `22` | |
-| | `LCD_BL` | `23` | PWM-Hintergrundbeleuchtung |
-| **TF-Karte (SPI)** | `SD_MISO` | `3` | |
-| | `SD_CS` | `4` | `HIGH` halten, wenn ungenutzt |
-| **Touch (AXS5106L, I²C)** | `TP_SDA` | `18` | Adresse `0x63` |
+| | `LCD_BL` | `23` | PWM backlight |
+| **TF Card (SPI)** | `SD_MISO` | `3` | |
+| | `SD_CS` | `4` | Keep `HIGH` when unused |
+| **Touch (AXS5106L, I²C)** | `TP_SDA` | `18` | Address `0x63` |
 | | `TP_SCL` | `19` | 400 kHz |
 | | `TP_RST` | `20` | |
 | | `TP_INT` | `21` | |
-| **IMU (QMI8658, I²C)** | `SDA / SCL` | `18 / 19` | Adresse `0x6B`, `8192 LSB/g` bei ±8 g |
-| **Taste** | `BOOT` | `9` | Aktiv `LOW`, Schnellrückkehr ins Menü |
+| **IMU (QMI8658, I²C)** | `SDA / SCL` | `18 / 19` | Address `0x6B`, `8192 LSB/g` at ±8 g |
+| **Button** | `BOOT` | `9` | Active `LOW`, used as Home shortcut |
 
-> **Hardware-Besonderheiten (im Code bereits gelöst):**
-> - Der **AXS5106L** lehnt Repeated-Start-I²C-Lesezugriffe mit NACK ab. Register-Schreibzugriffe müssen mit `STOP` (`endTransmission(true)`) beendet werden, bevor `requestFrom()` erfolgt.
-> - Auf diesem Panel ist die rohe Touch-X-Achse gegenüber dem JD9853-Display gespiegelt und wird im Code umgedreht (`LCD_W - 1 - rx`).
-> - Die **QMI8658** liefert im konfigurierten ±8 g-Modus `8192 LSB/g` (Ruhebetrag ~1,0 g).
-> - Deutsche Umlaute (`ä, ö, ü, Ä, Ö, Ü, ß`) werden per `utf8ToCp437()` automatisch auf die CP437-Zeichen von `glcdfont.h` abgebildet.
+> **Hardware quirks handled in code:**
+> - The **AXS5106L** NACKs repeated-start I²C reads, so register writes must end with `STOP` (`endTransmission(true)`) before issuing `requestFrom()`.
+> - On this panel, raw touch X is mirrored relative to the JD9853 display, so coordinates are flipped (`LCD_W - 1 - rx`).
+> - The **QMI8658** reports `8192 LSB/g` in the configured ±8 g mode (verified resting magnitude ~1.0 g).
+> - German umlauts (`ä, ö, ü, Ä, Ö, Ü, ß`) are mapped automatically from UTF-8 to `glcdfont.h` CP437 glyphs via `utf8ToCp437()`.
 
 ---
 
 ## Apps
 
-### [`christmas_fun_box`](christmas_fun_box/) – WeihnachtsBox
+### [`christmas_fun_box`](christmas_fun_box/)
 
-Ein Alles-in-Einem-Launcher mit **8 interaktiven Weihnachts-Apps & Minispielen** im übersichtlichen 4×2-Raster – inklusive dem neuen **VW Käfer Rallye**!
+An all-in-one festive swipe launcher packing **8 interactive Christmas apps & mini-games** into a 4×2 grid (German on-device UI) — including **VW Käfer Rallye**!
 
-**Steuerung:**
-- Kachel im **Hauptmenü** antippen, um eine App zu starten.
-- Links/rechts wischen (auf Nicht-Spiel-Seiten: `Schneekugel`, `Kaminfeuer`, `Tischfreund`, `Party Beamer`), um Apps durchzublättern.
-- Links oben auf **`<`** tippen **oder** die **`BOOT`-Taste (GPIO 9)** drücken, um jederzeit ins Menü zurückzukehren (`BOOT` im Menü öffnet die Schneekugel).
+**Navigation:**
+- Tap any tile on the **Home Launcher** to open an app.
+- Swipe left/right on non-game screens (`Snow Globe`, `Yule Fireplace`, `Desk Buddy`, `Party Beamer`) to cycle apps.
+- Tap the top-left **`<`** button **or** press the onboard **`BOOT` button (GPIO 9)** anytime to jump back Home (pressing `BOOT` on Home opens Snow Globe).
 
-#### Screenshots & Spiele
+#### Screenshots & Games
 
-| Hauptmenü | 1. Schneekugel | 2. Artig / Böse | 3. Kaminfeuer | 4. Tischfreund |
+| Home Launcher | 1. Snow Globe | 2. Naughty or Nice | 3. Yule Fireplace | 4. Desk Buddy |
 | :---: | :---: | :---: | :---: | :---: |
-| <img src="christmas_fun_box/screenshots/00_launcher.png" alt="Hauptmenü" width="165" /> | <img src="christmas_fun_box/screenshots/01_snow_globe.png" alt="Schneekugel" width="165" /> | <img src="christmas_fun_box/screenshots/02_naughty_nice.png" alt="Artig oder Böse Scanner" width="165" /> | <img src="christmas_fun_box/screenshots/03_fireplace.png" alt="Kaminfeuer" width="165" /> | <img src="christmas_fun_box/screenshots/04_desk_buddy.png" alt="Tischfreund" width="165" /> |
-| 8 Kacheln im 4×2-Raster. Unten live `Touch`/`IMU`-Status. | Schütteln wirbelt den Schnee auf & macht die Figur grummelig. **Nikolaus ↔ Schneemann** und **Licht AN/AUS**. | Daumen auflegen für das Nordpol-Urteil. **Geheimer Trick:** leicht zur Seite neigen für garantiert *BÖSE* oder *ARTIG*! | Echtes 38×36-Pixelfeuer mit Socken & Funken. Tippen schürt an, Schütteln wirft Funken. 3 Modi: **Gemütlich / Magisch / Eiszauber**. | **Nikolaus**, **Wichtel** & **Rudolph** (blinkende Nase). Augen folgen der Neigung; pieksen, schütteln oder auf den Kopf drehen! |
+| <img src="christmas_fun_box/screenshots/00_launcher.png" alt="Home Launcher" width="165" /> | <img src="christmas_fun_box/screenshots/01_snow_globe.png" alt="Snow Globe" width="165" /> | <img src="christmas_fun_box/screenshots/02_naughty_nice.png" alt="Naughty or Nice Scanner" width="165" /> | <img src="christmas_fun_box/screenshots/03_fireplace.png" alt="Yule Fireplace" width="165" /> | <img src="christmas_fun_box/screenshots/04_desk_buddy.png" alt="Desk Buddy" width="165" /> |
+| 8 tiles in a 4×2 grid with live `Touch`/`IMU` status in the footer. | Shake for physics-driven snow swirls and grumpy reactions; tilt for gravity drift. Toggle **Santa ↔ Snowman** and tree **Lights ON/OFF**. | Hold a thumb on the scanner pad for a North Pole verdict. **Secret prank mode:** tilt slightly to one side while scanning for guaranteed *NAUGHTY* or *NICE*! | Real-time 38×36 cellular fire simulation with hanging stockings and rising embers. Tap to stoke, shake for sparks, and cycle **Cozy / Magic / Frost** flames. | Switch between **Santa**, **Elf**, and **Rudolph** (blinking red nose). Eyes track IMU tilt; poke to tickle/annoy, shake to startle, or flip upside down! |
 
-| 5. Schlitten-Fangen | 6. Flug-Nikolaus | 7. VW Käfer Rallye | 8. Party Beamer |
+| 5. Sleigh Catcher | 6. Flappy Santa | 7. VW Käfer Rallye | 8. Party Beamer |
 | :---: | :---: | :---: | :---: |
-| <img src="christmas_fun_box/screenshots/05_sleigh_catcher.png" alt="Schlitten-Fangen" width="190" /> | <img src="christmas_fun_box/screenshots/06_flappy_santa.png" alt="Flug-Nikolaus" width="190" /> | <img src="christmas_fun_box/screenshots/07_kaefer_rallye.png" alt="VW Käfer Rallye" width="190" /> | <img src="christmas_fun_box/screenshots/08_party_beamer.png" alt="Party Beamer" width="190" /> |
-| Board neigen (oder ziehen) und den Schlitten steuern: rote (`+10`) & goldene (`+25`) Geschenke fangen, Kohle & Früchtekuchen meiden! 3 Leben + Rekord. | Tippen zum Fliegen! Steuere den Jetpack-Nikolaus zwischen verschneiten Kaminen hindurch. Tempo steigt mit jedem Punkt. | **NEU:** Roter **Volkswagen Käfer** mit festgebundenem **Weihnachtsbaum auf dem Dach**! Weiche auf 3 Winterspuren Schneemännern, Eisflächen, Baumstämmen & Pylonen aus und sammle Bonus-Sterne (`+50m`). | Öffnet bei Bedarf das offene WLAN **`XmasFunBox`** (`http://192.168.4.1`, schaltet sich beim Verlassen wieder ab) mit deutschem Web-Formular für Party-Sprüche vom Handy – plus Offline-Sprüche! |
+| <img src="christmas_fun_box/screenshots/05_sleigh_catcher.png" alt="Sleigh Catcher" width="190" /> | <img src="christmas_fun_box/screenshots/06_flappy_santa.png" alt="Flappy Santa" width="190" /> | <img src="christmas_fun_box/screenshots/07_kaefer_rallye.png" alt="VW Käfer Rallye" width="190" /> | <img src="christmas_fun_box/screenshots/08_party_beamer.png" alt="Party Beamer" width="190" /> |
+| Tilt the board (or drag with touch) to steer Santa's sleigh. Catch red (`+10`) and golden (`+25`) presents while dodging coal and fruitcakes. 3 lives + high score. | Tap anywhere below the header bar to fire Santa's jetpack and weave between snowy brick chimneys. Speed ramps up with your score. | **NEW:** Drive a red **Volkswagen Käfer (Beetle)** with a twinkling **Christmas tree tied on the roof** across 3 snowy lanes! Dodge snowmen, ice patches, fallen logs, and traffic cones, and collect bonus stars (`+50m`). | Launches an on-demand open Wi-Fi hotspot (`XmasFunBox`, `http://192.168.4.1`, auto-closes when leaving the app) with a captive web form so guests can beam funny messages & themes to the screen — plus built-in offline roasts. |
 
-#### Fertige Binary flashen
+#### Flash prebuilt binary
 
-Mit der kombinierten Komplett-Binary (`0x0`, direkt flashbar):
+Using the single merged image (`0x0`, ready to flash directly):
 
 ```bash
 esptool --chip esp32c6 --port /dev/cu.usbmodem101 --baud 921600 \
   write-flash 0x0 christmas_fun_box/bin/christmas_fun_box_esp32c6_merged.bin
 ```
 
-*(Die reine App-Binary liegt zusätzlich unter `christmas_fun_box/bin/christmas_fun_box.ino.bin` für Offset `0x10000`.)*
+*(The standalone application binary is also included at `christmas_fun_box/bin/christmas_fun_box.ino.bin` for flashing at offset `0x10000`.)*
 
-#### Aus dem Quellcode kompilieren & flashen (`arduino-cli`)
+#### Build & flash from source (`arduino-cli`)
 
 ```bash
 arduino-cli compile \
@@ -80,31 +82,33 @@ arduino-cli upload \
 
 ---
 
-### [`hello_christmas`](hello_christmas/) – Frohes Fest Demo
+### [`hello_christmas`](hello_christmas/)
 
-Eine kompakte Hardware-Test-Demo auf Deutsch, die Display, Touch und IMU gleichzeitig testet:
+A festive hardware verification demo (German on-device UI) that exercises the display, capacitive touch screen, and IMU all at once:
 
-<img src="hello_christmas/screenshot.png" alt="Frohes Fest Screenshot" width="240" />
+<img src="hello_christmas/screenshot.png" alt="Hello Christmas Screenshot" width="240" />
 
-- **Display (JD9853, 172×320 Double-Buffer):** Animierter Weihnachtsbaum mit pulsierendem Stern, funkelnden Kugeln, Schneehügel und Schneefall.
-- **IMU (QMI8658 @ `0x6B`):** Neigen lenkt den Schnee; Schütteln löst den **SCHNEESTURM** aus.
-- **Touch (AXS5106L @ `0x63`):** Tippen erzeugt bunte Funkenexplosionen (mit korrigierter X-Achse).
-- **Live-Diagnose:** Statusleiste zeigt `Touch:OK`/`IMU:OK`, Tipp-Koordinaten und X-Beschleunigung (auch über USB-Serial mit `115200` Baud).
+- **Display (JD9853, 172×320 double-buffered canvas):** Animated Christmas tree with a pulsing golden star, twinkling ornaments, snowy hill, and falling snow.
+- **IMU (QMI8658 @ `0x6B`):** Tilt the board left/right to steer the snowfall; shake it to trigger **Blizzard Mode**.
+- **Touch (AXS5106L @ `0x63`):** Tap anywhere on the screen for a multi-color sparkle burst and touch ring (with corrected left/right X orientation).
+- **Live diagnostics:** Bottom status bar shows `Touch:OK`/`IMU:OK`, last tap coordinates, and live X-axis acceleration; mirrored over USB serial at `115200` baud.
 
-#### Fertige Binary flashen
+#### Flash prebuilt binary
+
+Using the single merged image (`0x0`, ready to flash directly):
 
 ```bash
 esptool --chip esp32c6 --port /dev/cu.usbmodem101 --baud 921600 \
   write-flash 0x0 hello_christmas/bin/hello_christmas_esp32c6_merged.bin
 ```
 
-*(Einzelne App-Binary: `hello_christmas/bin/hello_christmas.ino.bin` ab Offset `0x10000`.)*
+*(The standalone application binary is also included at `hello_christmas/bin/hello_christmas.ino.bin` for flashing at offset `0x10000`.)*
 
-#### Aus dem Quellcode kompilieren & flashen (`arduino-cli`)
+#### Build & flash from source (`arduino-cli`)
 
-Voraussetzungen:
+Prerequisites:
 - [`arduino-cli`](https://arduino.github.io/arduino-cli/)
-- `esp32:esp32`-Boardpaket (`https://espressif.github.io/arduino-esp32/package_esp32_index.json`)
+- `esp32:esp32` board core (`https://espressif.github.io/arduino-esp32/package_esp32_index.json`)
 - `GFX Library for Arduino` (`arduino-cli lib install "GFX Library for Arduino"`)
 
 ```bash
@@ -118,6 +122,6 @@ arduino-cli upload \
   hello_christmas
 ```
 
-## Lizenz
+## License
 
-Lizenziert unter der [Apache License 2.0](LICENSE).
+Licensed under the [Apache License 2.0](LICENSE).
