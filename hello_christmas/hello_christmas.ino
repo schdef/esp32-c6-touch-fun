@@ -286,6 +286,41 @@ static void drawTree(uint32_t now) {
   }
 }
 
+// Konvertiert deutsche UTF-8-Umlaute & ß in CP437-Codes für glcdfont.h
+static size_t utf8ToCp437(const char *src, char *dst, size_t dstSize) {
+  size_t i = 0;
+  const uint8_t *p = (const uint8_t *)src;
+  while (*p && i + 1 < dstSize) {
+    if (p[0] == 0xC3 && p[1] != 0) {
+      switch (p[1]) {
+        case 0xA4: dst[i++] = (char)0x84; p += 2; continue; // ä
+        case 0xB6: dst[i++] = (char)0x94; p += 2; continue; // ö
+        case 0xBC: dst[i++] = (char)0x81; p += 2; continue; // ü
+        case 0x84: dst[i++] = (char)0x8E; p += 2; continue; // Ä
+        case 0x96: dst[i++] = (char)0x99; p += 2; continue; // Ö
+        case 0x9C: dst[i++] = (char)0x9A; p += 2; continue; // Ü
+        case 0x9F: dst[i++] = (char)0xE1; p += 2; continue; // ß
+        default: break;
+      }
+    }
+    dst[i++] = (char)(*p++);
+  }
+  dst[i] = '\0';
+  return i;
+}
+
+static void drawCenteredText(const char *txt, int16_t y, uint8_t size, uint16_t color) {
+  char buf[64];
+  size_t len = utf8ToCp437(txt, buf, sizeof(buf));
+  int16_t w = (int16_t)(len * 6 * size);
+  int16_t x = (LCD_W - w) / 2;
+  if (x < 0) x = 0;
+  gfx->setTextSize(size);
+  gfx->setTextColor(color);
+  gfx->setCursor(x, y);
+  gfx->print(buf);
+}
+
 static bool useCanvas = false;
 static int16_t lastTx = -1, lastTy = -1;
 static uint32_t lastTouchMs = 0;
@@ -295,7 +330,7 @@ static uint32_t lastLogMs = 0;
 void setup() {
   Serial.begin(115200);
   delay(800);
-  Serial.println("\n=== ESP32-C6-Touch-LCD-1.47 Hello Christmas ===");
+  Serial.println("\n=== ESP32-C6-Touch-LCD-1.47 Frohes Fest ===");
 
   // Keep TF card deselected on shared SPI bus
   pinMode(SD_CS, OUTPUT);
@@ -346,7 +381,7 @@ void setup() {
   }
   for (int i = 0; i < NUM_SPARKS; i++) sparks[i].life = 0;
 
-  Serial.println("[READY] Tap screen or shake board!");
+  Serial.println("[BEREIT] Bildschirm antippen oder Board schütteln!");
 }
 
 void loop() {
@@ -359,7 +394,7 @@ void loop() {
     float mag = sqrtf(ax * ax + ay * ay + az * az);
     if (mag > 1.85f) {
       blizzardUntilMs = now + 2000;
-      Serial.printf("[IMU] SHAKE detected! mag=%.2fg\n", mag);
+      Serial.printf("[IMU] SCHÜTTELN erkannt! mag=%.2fg\n", mag);
     }
     windX = constrain(-ax * 3.0f, -3.5f, 3.5f);
   }
@@ -380,16 +415,10 @@ void loop() {
   // 3. Draw scene
   gfx->fillScreen(COL_SKY_TOP);
 
-  // Header text
-  gfx->setTextSize(2);
-  gfx->setTextColor(COL_GOLD);
-  gfx->setCursor(22, 12);
-  gfx->print("MERRY XMAS!");
-
-  gfx->setTextSize(1);
-  gfx->setTextColor(blizzard ? COL_CYAN : 0xBDF7);
-  gfx->setCursor(blizzard ? 34 : 20, 36);
-  gfx->print(blizzard ? "* BLIZZARD MODE! *" : "Tap or Shake Board!");
+  // Header-Text (Deutsch)
+  drawCenteredText("FROHES FEST!", 12, 2, COL_GOLD);
+  drawCenteredText(blizzard ? "* SCHNEESTURM! *" : "Tippen oder Schütteln!", 36, 1,
+                   blizzard ? COL_CYAN : 0xBDF7);
 
   drawTree(now);
 
@@ -434,7 +463,7 @@ void loop() {
   gfx->printf("Touch:%s  IMU:%s", touchOk ? "OK" : "NO", imuOk ? "OK" : "NO");
   gfx->setCursor(6, 305);
   if (lastTx >= 0) {
-    gfx->printf("Tap:%3d,%3d  ax:%+.1f", lastTx, lastTy, ax);
+    gfx->printf("Tipp:%3d,%3d ax:%+.1f", lastTx, lastTy, ax);
   } else {
     gfx->printf("ax:%+.1f ay:%+.1f az:%+.1f", ax, ay, az);
   }

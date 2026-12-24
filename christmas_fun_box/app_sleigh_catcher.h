@@ -2,9 +2,7 @@
 
 #include "board_hw.h"
 
-// ─── App 5: Sleigh Catcher (IMU Tilt Mini-Game) ─────────────────────────────
-// Tilt the board left/right (or touch left/right side as fallback!) to steer
-// Santa's sleigh. Catch presents (+10) & golden gifts (+25), dodge coal & fruitcake!
+// ─── App 5: Schlitten-Fangen (IMU-Neigungsspiel) ────────────────────────────
 class AppSleighCatcher {
 public:
   enum ItemKind : uint8_t { GIFT_RED = 0, GIFT_GOLD = 1, COAL = 2, FRUITCAKE = 3 };
@@ -49,7 +47,7 @@ public:
     else if (now < flashGoldUntilMs) bg = 0x2180;
     g->fillScreen(bg);
 
-    bool goHome = hw.drawHeaderBar("SLEIGH CATCH", C_NAVY, in);
+    bool goHome = hw.drawHeaderBar("SCHLITTEN", C_NAVY, in);
 
     if (gameOver) {
       drawGameOver(hw, g);
@@ -57,7 +55,6 @@ public:
       return goHome;
     }
 
-    // 1. Steer sleigh via IMU tilt (plus touch fallback!)
     if (in.imuOk) {
       float tilt = -in.smoothAx;
       if (fabsf(tilt) > 0.06f) {
@@ -65,12 +62,10 @@ public:
       }
     }
     if (in.touching && in.ty > 30) {
-      // Smoothly follow touch X if finger is on screen
       sleighX += (in.tx - sleighX) * 0.25f;
     }
     sleighX = constrain(sleighX, 24.0f, LCD_W - 24.0f);
 
-    // 2. Spawn falling items (speed ramps up with score)
     float speedMul = 1.0f + min(score / 220.0f, 1.4f);
     if (now >= nextSpawnMs) {
       spawnItem(speedMul);
@@ -78,13 +73,11 @@ public:
       nextSpawnMs = now + interval;
     }
 
-    // 3. Update items & check collisions with sleigh
     const float sleighY = 276.0f;
     for (int i = 0; i < MAX_ITEMS; i++) {
       if (!items[i].active) continue;
       items[i].y += items[i].vy;
 
-      // Catch box
       if (items[i].y >= sleighY - 12 && items[i].y <= sleighY + 14 &&
           fabsf(items[i].x - sleighX) < 26.0f) {
         items[i].active = false;
@@ -94,7 +87,6 @@ public:
           score += 25;
           flashGoldUntilMs = now + 180;
         } else {
-          // Coal or Fruitcake!
           lives--;
           flashRedUntilMs = now + 260;
           if (lives <= 0) {
@@ -110,19 +102,15 @@ public:
       }
     }
 
-    // ─── Draw Playfield ──────────────────────────────────────────────────────
-    // Twinkling stars
     for (int s = 0; s < 14; s++) {
       int16_t sx = (s * 37 + 13) % LCD_W;
       int16_t sy = 44 + (s * 53) % 210;
       g->drawPixel(sx, sy, ((now / 400 + s) % 2) ? C_WHITE : C_GRAY);
     }
 
-    // HUD: Score & Hearts
-    g->setTextSize(1);
-    g->setTextColor(C_GOLD);
-    g->setCursor(6, 30);
-    g->printf("SCORE:%d", score);
+    char hudBuf[24];
+    snprintf(hudBuf, sizeof(hudBuf), "PUNKTE:%d", score);
+    hw.drawText(hudBuf, 6, 30, 1, C_GOLD);
 
     for (int h = 0; h < 3; h++) {
       uint16_t hc = (h < lives) ? C_RED : C_GRAY_DARK;
@@ -132,7 +120,6 @@ public:
       g->fillTriangle(hx - 5, 33, hx + 5, 33, hx, 39, hc);
     }
 
-    // Draw falling items
     for (int i = 0; i < MAX_ITEMS; i++) {
       if (!items[i].active) continue;
       int16_t ix = (int16_t)items[i].x;
@@ -150,7 +137,6 @@ public:
         g->fillCircle(ix - 3, iy - 2, 4, 0x4A49);
         g->drawPixel(ix + 2, iy + 2, C_ORANGE);
       } else {
-        // Dreaded holiday fruitcake!
         g->fillRoundRect(ix - 9, iy - 6, 18, 12, 3, C_BROWN);
         g->fillRect(ix - 5, iy - 3, 3, 3, C_GREEN);
         g->fillRect(ix + 2, iy - 2, 3, 3, C_RED);
@@ -158,29 +144,21 @@ public:
       }
     }
 
-    // Snowy ground strip
     g->fillRect(0, 294, LCD_W, 26, C_SNOW);
 
-    // Draw Santa's Sleigh!
     int16_t sx = (int16_t)sleighX;
     int16_t sy = (int16_t)sleighY;
-    // Runners
     g->drawFastHLine(sx - 22, sy + 14, 44, C_GOLD);
     g->drawFastHLine(sx - 22, sy + 15, 44, C_GOLD);
     g->drawLine(sx - 22, sy + 14, sx - 26, sy + 8, C_GOLD);
     g->drawLine(sx + 22, sy + 14, sx + 26, sy + 8, C_GOLD);
-    // Sleigh body
     g->fillRoundRect(sx - 20, sy, 40, 12, 4, C_RED);
     g->drawRoundRect(sx - 20, sy, 40, 12, 4, C_GOLD);
-    // Tiny Santa peeking out
     g->fillCircle(sx, sy - 4, 6, C_SKIN);
     g->fillTriangle(sx - 6, sy - 8, sx + 6, sy - 8, sx + 2, sy - 16, C_RED);
     g->fillCircle(sx + 2, sy - 16, 2, C_WHITE);
 
-    g->setTextSize(1); g->setTextColor(C_NAVY);
-    g->setCursor(22, 304);
-    g->print("Tilt to catch gifts!");
-
+    hw.drawCenteredText("Neigen zum Fangen!", 304, 1, C_NAVY);
     return goHome;
   }
 
@@ -203,19 +181,19 @@ private:
   }
 
   void drawGameOver(BoardHW &hw, Arduino_GFX *g) {
-    g->fillRoundRect(14, 70, LCD_W - 28, 128, 10, C_NAVY);
-    g->drawRoundRect(14, 70, LCD_W - 28, 128, 10, C_GOLD);
-    hw.drawCenteredText("COAL OVERLOAD!", 86, 1, C_RED);
-    hw.drawCenteredText("GAME OVER", 104, 2, C_WHITE);
+    g->fillRoundRect(10, 70, LCD_W - 20, 128, 10, C_NAVY);
+    g->drawRoundRect(10, 70, LCD_W - 20, 128, 10, C_GOLD);
+    hw.drawCenteredText("KOHLE-ÜBERLAST!", 86, 1, C_RED);
+    hw.drawCenteredText("VORBEI!", 104, 2, C_WHITE);
 
     char buf[24];
-    snprintf(buf, sizeof(buf), "Score: %d", score);
-    hw.drawCenteredText(buf, 138, 2, C_GOLD);
-    snprintf(buf, sizeof(buf), "Best:  %d", highScore);
-    hw.drawCenteredText(buf, 166, 1, C_ICE);
+    snprintf(buf, sizeof(buf), "Punkte: %d", score);
+    hw.drawCenteredText(buf, 138, 1, C_GOLD);
+    snprintf(buf, sizeof(buf), "Rekord: %d", highScore);
+    hw.drawCenteredText(buf, 156, 1, C_ICE);
 
-    g->fillRoundRect(26, 222, 120, 36, 8, C_GREEN_DARK);
-    g->drawRoundRect(26, 222, 120, 36, 8, C_GOLD);
-    hw.drawCenteredText("PLAY AGAIN", 236, 1, C_WHITE);
+    g->fillRoundRect(22, 222, 128, 36, 8, C_GREEN_DARK);
+    g->drawRoundRect(22, 222, 128, 36, 8, C_GOLD);
+    hw.drawCenteredText("NOCHMAL SPIELEN", 236, 1, C_WHITE);
   }
 };

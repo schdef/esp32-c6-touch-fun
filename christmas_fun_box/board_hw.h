@@ -228,15 +228,50 @@ public:
     }
   }
 
-  // Helper: draw centered text
+  // Convert UTF-8 German umlauts & ß to single-byte CP437 codes used by glcdfont.h
+  static size_t utf8ToCp437(const char *src, char *dst, size_t dstSize) {
+    size_t i = 0;
+    const uint8_t *p = (const uint8_t *)src;
+    while (*p && i + 1 < dstSize) {
+      if (p[0] == 0xC3 && p[1] != 0) {
+        switch (p[1]) {
+          case 0xA4: dst[i++] = (char)0x84; p += 2; continue; // ä
+          case 0xB6: dst[i++] = (char)0x94; p += 2; continue; // ö
+          case 0xBC: dst[i++] = (char)0x81; p += 2; continue; // ü
+          case 0x84: dst[i++] = (char)0x8E; p += 2; continue; // Ä
+          case 0x96: dst[i++] = (char)0x99; p += 2; continue; // Ö
+          case 0x9C: dst[i++] = (char)0x9A; p += 2; continue; // Ü
+          case 0x9F: dst[i++] = (char)0xE1; p += 2; continue; // ß
+          default: break;
+        }
+      }
+      dst[i++] = (char)(*p++);
+    }
+    dst[i] = '\0';
+    return i;
+  }
+
+  // Helper: draw UTF-8 text (with German umlauts mapped to CP437)
+  void drawText(const char *txt, int16_t x, int16_t y, uint8_t size, uint16_t color) {
+    char buf[96];
+    utf8ToCp437(txt, buf, sizeof(buf));
+    gfx->setTextSize(size);
+    gfx->setTextColor(color);
+    gfx->setCursor(x, y);
+    gfx->print(buf);
+  }
+
+  // Helper: draw centered UTF-8 text (width measured after CP437 conversion)
   void drawCenteredText(const char *txt, int16_t y, uint8_t size, uint16_t color) {
-    int16_t w = strlen(txt) * 6 * size;
+    char buf[96];
+    size_t len = utf8ToCp437(txt, buf, sizeof(buf));
+    int16_t w = (int16_t)(len * 6 * size);
     int16_t x = (LCD_W - w) / 2;
     if (x < 0) x = 0;
     gfx->setTextSize(size);
     gfx->setTextColor(color);
     gfx->setCursor(x, y);
-    gfx->print(txt);
+    gfx->print(buf);
   }
 
   // Helper: draw common top header bar with back "<" button
@@ -244,11 +279,12 @@ public:
   bool drawHeaderBar(const char *title, uint16_t bgCol, const InputState &in) {
     gfx->fillRect(0, 0, LCD_W, 24, bgCol);
     gfx->drawFastHLine(0, 24, LCD_W, C_GOLD);
-    // Back pill
+    // Back pill (gold border keeps it crisp on dark-red headers too)
     gfx->fillRoundRect(3, 3, 28, 18, 4, C_RED_DARK);
+    gfx->drawRoundRect(3, 3, 28, 18, 4, C_GOLD);
     gfx->setTextSize(1);
     gfx->setTextColor(C_WHITE);
-    gfx->setCursor(9, 8);
+    gfx->setCursor(14, 8);
     gfx->print("<");
     // Title
     drawCenteredText(title, 8, 1, C_GOLD);

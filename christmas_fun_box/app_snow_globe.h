@@ -2,7 +2,7 @@
 
 #include "board_hw.h"
 
-// ─── App 1: Interactive Shakeable Snow Globe (Grumpy Santa / Snowman) ───────
+// ─── App 1: Interaktive Schneekugel (Grummeliger Nikolaus / Schneemann) ─────
 class AppSnowGlobe {
 public:
   static const int N_FLAKES = 56;
@@ -16,7 +16,7 @@ public:
   };
 
   Flake flakes[N_FLAKES];
-  bool santaMode = true;       // toggle Santa <-> Snowman
+  bool santaMode = true;       // Nikolaus <-> Schneemann umschalten
   bool lightsOn  = true;
   float shakeEnergy = 0.0f;
   uint32_t dizzyUntilMs = 0;
@@ -38,12 +38,10 @@ public:
     }
   }
 
-  // Returns true to return to Launcher
   bool update(BoardHW &hw, const InputState &in) {
     Arduino_GFX *g = hw.gfx;
     uint32_t now = in.now;
 
-    // Handle shake -> swirl snow + make Santa/Snowman grumpy!
     if (in.shaken) {
       shakeEnergy = min(shakeEnergy + 1.6f, 4.0f);
       for (int i = 0; i < N_FLAKES; i++) {
@@ -57,7 +55,6 @@ public:
     }
     shakeEnergy *= 0.96f;
 
-    // Handle taps
     if (in.wasTap && in.ty > 26) {
       if (in.ty > 258 && in.tx < 86) {
         santaMode = !santaMode;
@@ -65,14 +62,12 @@ public:
       } else if (in.ty > 258 && in.tx >= 86) {
         lightsOn = !lightsOn;
       } else {
-        // Poked the character!
         hatPopUntilMs = now + 700;
         dizzyUntilMs  = now + 1800;
         quoteIdx = random(0, 5);
       }
     }
 
-    // Physics update inside globe circle
     float gx = in.imuOk ? constrain(-in.smoothAx * 0.25f, -0.35f, 0.35f) : 0.0f;
     float gy = in.imuOk ? constrain(in.smoothAy * 0.22f + 0.14f, -0.25f, 0.35f) : 0.14f;
     if (fabsf(gy) < 0.05f) gy = 0.08f;
@@ -90,9 +85,7 @@ public:
       float dy = f.y - CY;
       float dist = sqrtf(dx * dx + dy * dy);
       if (dist > R - 3) {
-        // Wrap or settle softly inside globe
         if (f.y > CY + 36) {
-          // Respawn near top of globe
           float a = (-PI * 0.85f) + (random(0, 70) / 100.0f) * PI;
           f.x = CX + cosf(a) * (R - 6);
           f.y = CY + sinf(a) * (R - 6);
@@ -108,18 +101,16 @@ public:
       }
     }
 
-    // ─── Draw ────────────────────────────────────────────────────────────────
+    // ─── Zeichnen ────────────────────────────────────────────────────────────
     g->fillScreen(C_NIGHT_DEEP);
-    bool goHome = hw.drawHeaderBar("SNOW GLOBE", C_NAVY, in);
+    bool goHome = hw.drawHeaderBar("SCHNEEKUGEL", C_NAVY, in);
 
-    // Globe background & circular clipped snowy floor
     g->fillCircle(CX, CY, R, C_NIGHT);
     for (int16_t dy = 42; dy <= R - 1; dy++) {
       int16_t hwSpan = (int16_t)sqrtf((float)(R * R - dy * dy));
       g->drawFastHLine(CX - hwSpan, CY + dy, hwSpan * 2, C_SNOW);
     }
 
-    // Mini twinkling tree behind character
     g->fillTriangle(46, 134, 30, 178, 62, 178, C_GREEN_DARK);
     g->fillTriangle(46, 152, 26, 194, 66, 194, C_GREEN);
     if (lightsOn) {
@@ -140,91 +131,77 @@ public:
       drawSnowman(g, 98, 166, dizzy, hatLift, now);
     }
 
-    // Draw snowflakes
     for (int i = 0; i < N_FLAKES; i++) {
       g->fillCircle((int16_t)flakes[i].x, (int16_t)flakes[i].y, flakes[i].r, C_SNOW);
     }
 
-    // Outer mask cleanup + glossy glass rim + wooden base
     g->drawCircle(CX, CY, R, C_ICE);
     g->drawCircle(CX, CY, R + 1, C_WHITE);
-    // Glass highlight arc
     g->drawLine(CX - 52, CY - 36, CX - 42, CY - 48, C_WHITE);
     g->drawLine(CX - 51, CY - 35, CX - 41, CY - 47, C_ICE);
 
-    // Wooden pedestal
     g->fillRoundRect(34, 212, 104, 24, 6, C_BROWN);
     g->drawRoundRect(34, 212, 104, 24, 6, C_GOLD);
-    hw.drawCenteredText("XMAS 2026", 220, 1, C_GOLD);
+    hw.drawCenteredText("WEIHNACHT 26", 220, 1, C_GOLD);
 
-    // Speech bubble when shaken/poked
     if (dizzy) {
       static const char *santaQuotes[] = {
-        "HEY! Watch the beard!",
-        "Whoa! Stop shaking!",
-        "My cookies!!",
-        "You're on the list!",
-        "I'm getting dizzy!"
+        "EY! Pass auf den Bart!",
+        "Halt! Nicht schütteln!",
+        "Meine Plätzchen!!",
+        "Du landest auf d. Liste!",
+        "Mir wird schwindelig!"
       };
       static const char *snowQuotes[] = {
-        "My carrot nose!!",
-        "Brrr! Chill out!",
-        "Hey! No poking!",
-        "I'm melting... NOT!",
-        "Whoa, blizzard!!"
+        "Meine Karottennase!!",
+        "Brrr! Bleib locker!",
+        "Hey! Nicht pieksen!",
+        "Ich schmelze... NICHT!",
+        "Whoa, Schneesturm!!"
       };
       const char *q = santaMode ? santaQuotes[quoteIdx] : snowQuotes[quoteIdx];
-      g->fillRoundRect(8, 32, LCD_W - 16, 24, 6, C_WHITE);
-      g->drawRoundRect(8, 32, LCD_W - 16, 24, 6, C_RED);
+      g->fillRoundRect(6, 32, LCD_W - 12, 24, 6, C_WHITE);
+      g->drawRoundRect(6, 32, LCD_W - 12, 24, 6, C_RED);
       hw.drawCenteredText(q, 40, 1, C_BLACK);
     } else {
-      hw.drawCenteredText("Shake or poke me!", 40, 1, C_ICE);
+      hw.drawCenteredText("Schütteln oder tippen!", 40, 1, C_ICE);
     }
 
-    // Bottom buttons
     g->fillRoundRect(8, 260, 74, 28, 6, C_RED_DARK);
     g->drawRoundRect(8, 260, 74, 28, 6, C_GOLD);
-    g->setTextSize(1); g->setTextColor(C_WHITE);
-    g->setCursor(16, 270);
-    g->print(santaMode ? "Snowman" : "Santa");
+    const char *btn1 = santaMode ? "Schneemann" : "Nikolaus";
+    hw.drawText(btn1, 8 + (74 - (int16_t)strlen(btn1) * 6) / 2, 270, 1, C_WHITE);
 
     g->fillRoundRect(90, 260, 74, 28, 6, lightsOn ? C_GREEN_DARK : C_GRAY_DARK);
     g->drawRoundRect(90, 260, 74, 28, 6, C_GOLD);
-    g->setCursor(100, 270);
-    g->print(lightsOn ? "Lights:ON" : "Lights:OF");
+    const char *btn2 = lightsOn ? "Licht:AN" : "Licht:AUS";
+    hw.drawText(btn2, 90 + (74 - (int16_t)strlen(btn2) * 6) / 2, 270, 1, C_WHITE);
 
-    hw.drawCenteredText("Swipe < > or tap <", 300, 1, C_GRAY);
+    hw.drawCenteredText("Wischen < > oder <", 300, 1, C_GRAY);
     return goHome;
   }
 
 private:
   void drawSanta(Arduino_GFX *g, int16_t x, int16_t y, bool dizzy, int16_t hatLift, uint32_t now) {
-    // Coat body
     g->fillRoundRect(x - 18, y + 6, 36, 28, 8, C_RED);
     g->fillRect(x - 18, y + 18, 36, 5, C_BLACK);
     g->fillRect(x - 4,  y + 17, 8, 7, C_GOLD);
-    // Head
     g->fillCircle(x, y - 6, 15, C_SKIN);
-    // Fluffy beard
     g->fillCircle(x, y + 4, 14, C_WHITE);
     g->fillCircle(x - 7, y + 2, 8, C_WHITE);
     g->fillCircle(x + 7, y + 2, 8, C_WHITE);
-    // Rosy nose
     g->fillCircle(x, y - 4, 3, C_RED);
-    // Eyes
     if (dizzy) {
-      // Spiral / grumpy X eyes
       bool flip = ((now / 120) % 2) == 0;
       g->drawLine(x - 8, y - 11, x - 3, y - 7, C_BLACK);
       g->drawLine(x - 3, y - 11, x - 8, y - 7, C_BLACK);
       g->drawLine(x + 3, y - 11, x + 8, y - 7, C_BLACK);
       g->drawLine(x + 8, y - 11, x + 3, y - 7, C_BLACK);
-      g->fillCircle(x, y + 3, flip ? 3 : 2, C_RED_DARK); // open grumpy mouth
+      g->fillCircle(x, y + 3, flip ? 3 : 2, C_RED_DARK);
     } else {
       g->fillCircle(x - 5, y - 9, 2, C_BLACK);
       g->fillCircle(x + 5, y - 9, 2, C_BLACK);
     }
-    // Santa hat (pops up on tap!)
     int16_t hy = y - 16 + hatLift;
     g->fillTriangle(x - 15, hy, x + 15, hy, x + 4, hy - 22, C_RED);
     g->fillRoundRect(x - 16, hy - 3, 32, 6, 3, C_WHITE);
@@ -232,18 +209,13 @@ private:
   }
 
   void drawSnowman(Arduino_GFX *g, int16_t x, int16_t y, bool dizzy, int16_t hatLift, uint32_t now) {
-    // Bottom & top snowballs
     g->fillCircle(x, y + 18, 17, C_SNOW);
     g->fillCircle(x, y - 5, 13, C_SNOW);
-    // Scarf
     g->fillRect(x - 12, y + 4, 24, 5, C_RED);
     g->fillRect(x + 6, y + 8, 5, 11, C_RED);
-    // Coal buttons
     g->fillCircle(x, y + 14, 2, C_BLACK);
     g->fillCircle(x, y + 21, 2, C_BLACK);
-    // Carrot nose
     g->fillTriangle(x, y - 5, x, y - 1, x + (dizzy ? 14 : 11), y - 3, C_ORANGE);
-    // Eyes
     if (dizzy) {
       int16_t wob = ((now / 100) % 2) ? 1 : -1;
       g->drawCircle(x - 5, y - 9 + wob, 3, C_BLACK);
@@ -252,7 +224,6 @@ private:
       g->fillCircle(x - 5, y - 9, 2, C_BLACK);
       g->fillCircle(x + 5, y - 9, 2, C_BLACK);
     }
-    // Top hat
     int16_t hy = y - 16 + hatLift;
     g->fillRect(x - 14, hy - 2, 28, 4, C_BLACK);
     g->fillRect(x - 9, hy - 18, 18, 16, C_BLACK);

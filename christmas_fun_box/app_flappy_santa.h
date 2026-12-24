@@ -2,8 +2,7 @@
 
 #include "board_hw.h"
 
-// ─── App 6: Flappy Santa (Touch Tap Mini-Game) ──────────────────────────────
-// Tap anywhere below the header bar to fly Santa between snowy brick chimneys!
+// ─── App 6: Flug-Nikolaus (Touch-Tippspiel) ─────────────────────────────────
 class AppFlappySanta {
 public:
   struct Chimney {
@@ -43,7 +42,7 @@ public:
     uint32_t now = in.now;
 
     g->fillScreen(C_NIGHT);
-    bool goHome = hw.drawHeaderBar("FLAPPY SANTA", C_RED_DARK, in);
+    bool goHome = hw.drawHeaderBar("FLUG-NIKOLAUS", C_RED_DARK, in);
 
     bool flapTap = in.justPressed && in.ty > 28;
 
@@ -57,7 +56,7 @@ public:
       if (flapTap) {
         santaVy = -5.4f;
       }
-      santaVy += 0.34f; // gravity
+      santaVy += 0.34f;
       santaVy = min(santaVy, 7.2f);
       santaY += santaVy;
 
@@ -71,13 +70,11 @@ public:
           pipes[i].gapY = random(98, 224);
           pipes[i].passed = false;
         }
-        // Scoring
         if (!pipes[i].passed && pipes[i].x + PIPE_W < santaX) {
           pipes[i].passed = true;
           score++;
           if (score > highScore) highScore = score;
         }
-        // Collision with chimney
         if (santaX + 9 > pipes[i].x && santaX - 9 < pipes[i].x + PIPE_W) {
           int16_t topEdge = pipes[i].gapY - GAP_H / 2;
           int16_t botEdge = pipes[i].gapY + GAP_H / 2;
@@ -87,7 +84,6 @@ public:
         }
       }
 
-      // Floor / ceiling check
       if (santaY < 34 || santaY > 286) {
         triggerGameOver(now);
       }
@@ -97,29 +93,24 @@ public:
       }
     }
 
-    // ─── Draw Scene ──────────────────────────────────────────────────────────
-    // Parallax stars & drifting snow
     for (int s = 0; s < 16; s++) {
       int16_t sx = (LCD_W - ((int)(now / 28 + s * 29) % LCD_W));
       int16_t sy = 36 + (s * 43) % 245;
       g->drawPixel(sx, sy, (s % 3 == 0) ? C_GOLD : C_SNOW);
     }
 
-    // Draw snowy brick chimneys
     for (int i = 0; i < N_PIPES; i++) {
       int16_t px = (int16_t)pipes[i].x;
       int16_t topH = (pipes[i].gapY - GAP_H / 2) - 25;
       int16_t botY = pipes[i].gapY + GAP_H / 2;
       int16_t botH = 294 - botY;
 
-      // Top chimney
       if (topH > 0) {
         g->fillRect(px, 25, PIPE_W, topH, C_RED_DARK);
         g->drawRect(px, 25, PIPE_W, topH, C_BROWN);
         g->fillRect(px - 3, 25 + topH - 10, PIPE_W + 6, 10, C_RED);
         g->fillRect(px - 3, 25 + topH - 3,  PIPE_W + 6, 4,  C_SNOW);
       }
-      // Bottom chimney
       if (botH > 0) {
         g->fillRect(px, botY, PIPE_W, botH, C_RED_DARK);
         g->drawRect(px, botY, PIPE_W, botH, C_BROWN);
@@ -128,50 +119,42 @@ public:
       }
     }
 
-    // Snowy rooftops at bottom
     g->fillRect(0, 294, LCD_W, 26, C_SNOW);
 
-    // Draw Flying Santa!
     int16_t sx = 46;
     int16_t sy = (int16_t)santaY;
-    // Jetpack flame when flapping!
     if (santaVy < 0 && started && !gameOver) {
       g->fillTriangle(sx - 12, sy + 2, sx - 24, sy + 5, sx - 12, sy + 9, C_ORANGE);
       g->fillTriangle(sx - 12, sy + 4, sx - 19, sy + 5, sx - 12, sy + 7, C_YELLOW);
     }
-    // Santa body + beard + hat
     g->fillCircle(sx, sy, 11, C_RED);
     g->fillCircle(sx + 3, sy - 2, 7, C_SKIN);
-    g->fillCircle(sx + 5, sy + 3, 6, C_WHITE); // beard
-    g->fillCircle(sx + 6, sy - 4, 2, C_BLACK); // eye
+    g->fillCircle(sx + 5, sy + 3, 6, C_WHITE);
+    g->fillCircle(sx + 6, sy - 4, 2, C_BLACK);
     g->fillTriangle(sx - 8, sy - 8, sx + 8, sy - 8, sx - 10, sy - 17, C_RED);
     g->fillCircle(sx - 10, sy - 17, 3, C_WHITE);
 
-    // Score banner
     char scoreBuf[16];
     snprintf(scoreBuf, sizeof(scoreBuf), "%d", score);
     hw.drawCenteredText(scoreBuf, 34, 3, C_GOLD);
 
     if (!started && !gameOver) {
-      g->fillRoundRect(22, 198, 128, 38, 8, C_NAVY);
-      g->drawRoundRect(22, 198, 128, 38, 8, C_GOLD);
-      hw.drawCenteredText("TAP TO FLY!", 212, 1, C_WHITE);
+      g->fillRoundRect(16, 198, 140, 38, 8, C_NAVY);
+      g->drawRoundRect(16, 198, 140, 38, 8, C_GOLD);
+      hw.drawCenteredText("TIPPEN ZUM FLIEGEN!", 212, 1, C_WHITE);
     } else if (gameOver) {
-      g->fillRoundRect(16, 104, LCD_W - 32, 110, 10, C_NAVY);
-      g->drawRoundRect(16, 104, LCD_W - 32, 110, 10, C_RED);
-      hw.drawCenteredText("CHIMNEY CRASH!", 118, 1, C_ORANGE);
+      g->fillRoundRect(14, 104, LCD_W - 28, 110, 10, C_NAVY);
+      g->drawRoundRect(14, 104, LCD_W - 28, 110, 10, C_RED);
+      hw.drawCenteredText("KAMIN-CRASH!", 118, 1, C_ORANGE);
       char b1[24], b2[24];
-      snprintf(b1, sizeof(b1), "Score: %d", score);
-      snprintf(b2, sizeof(b2), "Best:  %d", highScore);
-      hw.drawCenteredText(b1, 140, 2, C_WHITE);
-      hw.drawCenteredText(b2, 168, 1, C_GOLD);
-      hw.drawCenteredText("Tap to retry", 190, 1, C_CYAN);
+      snprintf(b1, sizeof(b1), "Punkte: %d", score);
+      snprintf(b2, sizeof(b2), "Rekord: %d", highScore);
+      hw.drawCenteredText(b1, 142, 1, C_WHITE);
+      hw.drawCenteredText(b2, 160, 1, C_GOLD);
+      hw.drawCenteredText("Tippen für Neustart", 188, 1, C_CYAN);
     }
 
-    g->setTextSize(1); g->setTextColor(C_NAVY);
-    g->setCursor(28, 304);
-    g->print("Tap anywhere to flap");
-
+    hw.drawCenteredText("Tippen zum Fliegen", 304, 1, C_NAVY);
     return goHome;
   }
 
