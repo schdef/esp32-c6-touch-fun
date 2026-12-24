@@ -122,6 +122,20 @@ arduino-cli upload \
   hello_christmas
 ```
 
+---
+
+## Factory Firmware Recovery ([`factory_firmware/`](factory_firmware/))
+
+Both official Waveshare factory recovery images (`2026-11-19` updated demo and `2025-05-08` original out-of-box demo) are archived locally with verified SHA-256 checksums so you can always restore the board:
+
+```bash
+esptool --chip esp32c6 --port /dev/cu.usbmodem101 --baud 921600 erase-flash
+esptool --chip esp32c6 --port /dev/cu.usbmodem101 --baud 921600 \
+  write-flash 0x0 factory_firmware/ESP32-C6-Touch-LCD-1.47_FactoryOnly_20261119.bin
+```
+
+See [`factory_firmware/README.md`](factory_firmware/README.md) for checksum verification, the earlier `2025-05-08` image, and manual `BOOT` + `RESET` recovery mode instructions.
+
 ## License
 
 Licensed under the [Apache License 2.0](LICENSE).
