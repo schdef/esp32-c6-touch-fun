@@ -21,6 +21,7 @@ This board uses the **ESP32-C6FH8** (8 MB flash, Wi-Fi 6, BT 5 LE) with a **JD98
 | | `TP_RST` | `20` | |
 | | `TP_INT` | `21` | |
 | **IMU (QMI8658, I²C)** | `SDA / SCL` | `18 / 19` | Address `0x6B`, `8192 LSB/g` at ±8 g |
+| **Button** | `BOOT` | `9` | Active `LOW`, used as Home shortcut |
 
 > **Hardware quirks handled in code:**
 > - The **AXS5106L** NACKs repeated-start I²C reads, so register writes must end with `STOP` (`endTransmission(true)`) before issuing `requestFrom()`.
@@ -31,11 +32,58 @@ This board uses the **ESP32-C6FH8** (8 MB flash, Wi-Fi 6, BT 5 LE) with a **JD98
 
 ## Apps
 
+### [`christmas_fun_box`](christmas_fun_box/)
+
+An all-in-one festive swipe launcher packing **7 interactive Christmas apps & mini-games** into a single firmware image.
+
+**Navigation:**
+- Tap any tile on the **Home Launcher** to open an app.
+- Swipe left/right on non-game screens (`Snow Globe`, `Yule Fireplace`, `Desk Buddy`, `Party Beamer`) to cycle apps.
+- Tap the top-left **`<`** button **or** press the onboard **`BOOT` button (GPIO 9)** anytime to jump back Home (pressing `BOOT` on Home opens Snow Globe).
+
+#### Screenshots & Games
+
+| Home Launcher | 1. Snow Globe | 2. Naughty or Nice Scanner | 3. Yule Fireplace |
+| :---: | :---: | :---: | :---: |
+| <img src="christmas_fun_box/screenshots/00_launcher.png" alt="Home Launcher" width="190" /> | <img src="christmas_fun_box/screenshots/01_snow_globe.png" alt="Snow Globe" width="190" /> | <img src="christmas_fun_box/screenshots/02_naughty_nice.png" alt="Naughty or Nice Scanner" width="190" /> | <img src="christmas_fun_box/screenshots/03_fireplace.png" alt="Yule Fireplace" width="190" /> |
+| Tap any of the 7 festive tiles or swipe left to launch. Footer shows live `Touch`/`IMU` status. | Shake for physics-driven snow swirls and grumpy reactions; tilt for gravity drift. Toggle **Santa ↔ Snowman** and tree **Lights ON/OFF**, or poke to pop the hat off. | Hold a thumb on the scanner pad for a dramatic North Pole verdict. **Secret prank mode:** tilt slightly one way while scanning for guaranteed *NAUGHTY*, or the other way for *NICE*! | Real-time 38×36 cellular fire simulation with hanging stockings and rising embers. Tap to stoke, shake for sparks, and toggle **Cozy / Magic / Frost** flames. |
+
+| 4. Desk Buddy | 5. Sleigh Catcher | 6. Flappy Santa | 7. Party Beamer |
+| :---: | :---: | :---: | :---: |
+| <img src="christmas_fun_box/screenshots/04_desk_buddy.png" alt="Desk Buddy" width="190" /> | <img src="christmas_fun_box/screenshots/05_sleigh_catcher.png" alt="Sleigh Catcher" width="190" /> | <img src="christmas_fun_box/screenshots/06_flappy_santa.png" alt="Flappy Santa" width="190" /> | <img src="christmas_fun_box/screenshots/07_party_beamer.png" alt="Party Beamer" width="190" /> |
+| Switch between **Santa**, **Chaotic Elf**, and **Rudolph** (blinking red nose). Eyes track IMU tilt; poke to tickle/annoy, shake to startle, flip upside down for a confused reaction, or leave idle to nap (`Zzz`). | Tilt the board left/right (or drag with touch) to steer Santa's sleigh. Catch red (`+10`) and golden (`+25`) presents while dodging coal and fruitcakes. 3 lives + high score. | Tap anywhere below the header bar to fire Santa's jetpack and weave between snowy brick chimneys. Speed ramps up as your score climbs; tracks your best score. | Launches an on-demand open Wi-Fi hotspot (`XmasFunBox`, `http://192.168.4.1`, auto-closes when leaving the app) with a captive web form so guests can beam funny roasts & themes to the screen. Includes built-in offline roasts. |
+
+#### Flash prebuilt binary
+
+Using the single merged image (`0x0`, ready to flash directly):
+
+```bash
+esptool --chip esp32c6 --port /dev/cu.usbmodem101 --baud 921600 \
+  write-flash 0x0 christmas_fun_box/bin/christmas_fun_box_esp32c6_merged.bin
+```
+
+*(The standalone application binary is also included at `christmas_fun_box/bin/christmas_fun_box.ino.bin` for flashing at offset `0x10000`.)*
+
+#### Build & flash from source (`arduino-cli`)
+
+```bash
+arduino-cli compile \
+  --fqbn "esp32:esp32:esp32c6:CDCOnBoot=cdc,FlashSize=8M,PartitionScheme=default_8MB" \
+  christmas_fun_box
+
+arduino-cli upload \
+  --fqbn "esp32:esp32:esp32c6:CDCOnBoot=cdc,FlashSize=8M,PartitionScheme=default_8MB" \
+  -p /dev/cu.usbmodem101 \
+  christmas_fun_box
+```
+
+---
+
 ### [`hello_christmas`](hello_christmas/)
 
 A festive hardware verification demo that exercises the display, capacitive touch screen, and IMU all at once:
 
-<img src="hello_christmas/screenshot.png" alt="Hello Christmas Screenshot" width="260" />
+<img src="hello_christmas/screenshot.png" alt="Hello Christmas Screenshot" width="240" />
 
 - **Display (JD9853, 172×320 double-buffered canvas):** Animated Christmas tree with a pulsing golden star, twinkling ornaments, snowy hill, and falling snow.
 - **IMU (QMI8658 @ `0x6B`):** Tilt the board left/right to steer the snowfall; shake it to trigger **Blizzard Mode**.
