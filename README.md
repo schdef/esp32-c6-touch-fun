@@ -35,6 +35,55 @@ This board uses the **ESP32-C6FH8** (8 MB flash, Wi-Fi 6, BT 5 LE) with a **JD98
 
 ## Apps
 
+### [`sbahn_gernlinden`](sbahn_gernlinden/)
+
+A live Munich **S3** departure monitor for **Gernlinden ↔ Donnersbergerbrücke** (landscape **320×172**, German on-device UI) paired with a **7-part single-color plug-together DB hanging sign ("Zugzielanzeiger")** 3D-printable enclosure for the Bambu Lab P1S — **zero supports and zero multi-color prints required**.
+
+| Live UI Mockup (`320×172`) | 3D Enclosure (7-Part Single-Color Plug-Together) |
+| :---: | :---: |
+| <img src="sbahn_gernlinden/mockups/ui_mockup.png" alt="S3 Gernlinden UI Mockup" width="320" /> | <img src="sbahn_gernlinden/mockups/enclosure_3d_preview.png" alt="DB Zugzielanzeiger 3D Enclosure Preview" width="360" /> |
+
+- **Live MVG v3 API (no API key):**
+  - Default view: Next **4 S3 departures** from **Gernlinden → München** (`de:09179:6130`).
+  - **Left on-screen button (`< Donnersb.` ↔ `< Gernlinden`):** Switches to the next **4 S3 departures** from **Donnersbergerbrücke → Gernlinden** (`de:09162:8`, filtering out `Pasing`/`Olching` short turns).
+  - Tap right side to force immediate refresh (auto-refreshes every **30 s**).
+- **Delay & cancellation highlighting:** On time (green countdown), `+1..+4'` (amber tint + badge), `>= +5'` (red tint + badge), cancelled (crimson tint + strikethrough planned time + `FÄLLT AUS`).
+- **Built-in Wi-Fi setup portal:** On first boot (or when holding **`BOOT` / GPIO 9 for ≥ 4 s**), launches `S3-Gernlinden-Setup` at `http://192.168.4.1` and saves credentials persistently in NVS.
+- **3D-Printable Enclosure ([`sbahn_gernlinden/cad/`](sbahn_gernlinden/cad/)):**
+  - Every part prints separately in one solid filament color flat on the build plate with **no AMS and no mid-print color swaps**.
+  - **Anthracite Grey:** `01_base_plate.stl` · **Signal Silver:** `02_cantilever_mast.stl` · **DB Navy Blue:** `03_sign_housing.stl`, `04_sign_backplate.stl` · **S-Bahn Green:** `05_sbahn_emblem_green.stl` (with `1.45 mm` recessed front pockets) · **Signal White:** `06_sbahn_ring_white.stl`, `07_sbahn_letter_s_white.stl` (press-fit plugs with `0.18 mm` clearance).
+  - Editable CAD source (`db_zugzielanzeiger.FCStd`), neutral STEP (`db_zugzielanzeiger_assembly.step`), and color-coded viewer model (`db_zugzielanzeiger_colored.glb`) are included.
+
+#### Flash prebuilt binary
+
+Using the single merged image (`0x0`, ready to flash directly):
+
+```bash
+esptool --chip esp32c6 --port /dev/cu.usbmodem101 --baud 921600 \
+  write-flash 0x0 sbahn_gernlinden/bin/sbahn_gernlinden_esp32c6_merged.bin
+```
+
+*(The standalone application binary is also included at `sbahn_gernlinden/bin/sbahn_gernlinden.ino.bin` for flashing at offset `0x10000`.)*
+
+#### Build & flash from source (`arduino-cli`)
+
+Requires `GFX Library for Arduino` and `ArduinoJson` (`arduino-cli lib install "GFX Library for Arduino" "ArduinoJson"`):
+
+```bash
+arduino-cli compile \
+  --fqbn "esp32:esp32:esp32c6:CDCOnBoot=cdc,FlashSize=8M,PartitionScheme=default_8MB" \
+  sbahn_gernlinden
+
+arduino-cli upload \
+  --fqbn "esp32:esp32:esp32c6:CDCOnBoot=cdc,FlashSize=8M,PartitionScheme=default_8MB" \
+  -p /dev/cu.usbmodem101 \
+  sbahn_gernlinden
+```
+
+See [`sbahn_gernlinden/DESIGN.md`](sbahn_gernlinden/DESIGN.md) for API filters, print settings, and assembly order.
+
+---
+
 ### [`christmas_fun_box`](christmas_fun_box/)
 
 An all-in-one festive swipe launcher packing **8 interactive Christmas apps & mini-games** into a 4×2 grid (German on-device UI) — including **VW Käfer Rallye**!
