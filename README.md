@@ -82,6 +82,18 @@ arduino-cli upload \
 
 See [`sbahn_gernlinden/DESIGN.md`](sbahn_gernlinden/DESIGN.md) for API filters, print settings, and assembly order.
 
+#### Enclosure Design Proposals
+
+<img src="sbahn_gernlinden/mockups/station_proposals.png" alt="5 Enclosure Design Proposals" width="680" />
+
+1. **DB Hanging Sign Mast (*Zugzielanzeiger*) — Selected 3D-print:** 7-part single-color plug-together STL/STEP/FCStd kit in [`sbahn_gernlinden/cad/`](sbahn_gernlinden/cad/).
+2. **Gernlinden Shelter Diorama (*Wartehäuschen*):** Scale glass-and-steel waiting shelter with overhead hanging display.
+3. **Red S-Bahn BR 423 Cab (*S3-Zugspitze*) — LEGO® Guide Available:** Miniature traffic-red train nose on rails — see [`sbahn_gernlinden/design3_lego/`](sbahn_gernlinden/design3_lego/) for the **89-piece** interactive LEGO® building guide ([`lego_br423_instructions.html`](sbahn_gernlinden/design3_lego/lego_br423_instructions.html)) and [`bricklink_wanted_list.xml`](sbahn_gernlinden/design3_lego/bricklink_wanted_list.xml).
+4. **Platform Info Pillar (*Bahnsteig-Stele* / DSA):** Upright station pillar with a mechanical side plunger for the `BOOT` button.
+5. **Hallway Magnetic Key-Hook Frame:** Slim departure sign with embedded `6 × 2 mm` magnet pockets and key hooks underneath.
+
+Full concept specs and Bambu Lab P1S print settings live in [`sbahn_gernlinden/DESIGN.md`](sbahn_gernlinden/DESIGN.md).
+
 ---
 
 ### [`christmas_fun_box`](christmas_fun_box/)

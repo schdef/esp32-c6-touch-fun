@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LEGO® Bauanleitung — S-Bahn BR 423 (Design 3)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --content: #eef2f7;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --secondary: #e2e8f0;
+      --secondary-foreground: #0f172a;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0b1120;
+        --content: #111827;
+        --card: #161f33;
+        --border: #2a3650;
+        --foreground: #f1f5f9;
+        --muted-foreground: #94a3b8;
+        --primary: #3b82f6;
+        --primary-foreground: #ffffff;
+        --secondary: #1e293b;
+        --secondary-foreground: #e2e8f0;
+      }
+    }
+    .step-pill-active {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .lego-callout {
+      border: 2px solid #2563eb;
+      box-shadow: 0 2px 10px rgba(37, 99, 235, 0.12);
+    }
+    canvas#stage {
+      touch-action: manipulation;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-w-0 m-0 p-0">
+  <div class="max-w-6xl mx-auto px-3 sm:px-5 py-4 space-y-4">
+    <!-- Header Bar -->
+    <header class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
+      <div class="min-w-0 space-y-0.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="inline-flex items-center px-2 py-0.5 rounded bg-[#C91A09] text-white font-bold text-xs tracking-wide">BR 423</span>
+          <span class="inline-flex items-center px-2 py-0.5 rounded bg-[#7B1FA2] text-white font-bold text-xs">S3</span>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">LEGO® Bauanleitung — Design 3 „S3-Zugspitze“</h1>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)]">
+          Maßstab passend für Waveshare ESP32-C6-Touch-LCD-1.47 (44,5 × 24,6 × 10,6 mm) · Gesamtgröße: 80 × 64 × 57,6 mm (10 × 8 Noppen)
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="totalBadge" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] font-mono text-xs tabular-nums">
+          – Teile
+        </span>
+        <div class="inline-flex rounded border border-[var(--border)] bg-[var(--card)] p-0.5 text-xs" role="tablist">
+          <button id="tabBuild" type="button" role="tab" aria-selected="true" class="px-3 py-1 rounded font-medium cursor-pointer step-pill-active">
+            Bauanleitung
+          </button>
+          <button id="tabBom" type="button" role="tab" aria-selected="false" class="px-3 py-1 rounded font-medium cursor-pointer text-[var(--muted-foreground)]">
+            Teileliste &amp; BrickLink
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- VIEW 1: INTERACTIVE BUILD INSTRUCTIONS -->
+    <main id="viewBuild" class="space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <!-- 3D Isometric Canvas Panel -->
+        <section class="lg:col-span-8 bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden flex flex-col min-w-0">
+          <!-- Camera & Explode Toolbar -->
+          <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-[var(--border)] text-xs">
+            <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Kamerawinkel">
+              <button data-cam="0" type="button" class="cam-btn px-2 py-1 rounded border border-[var(--border)] font-medium cursor-pointer step-pill-active">Vorne 3/4</button>
+              <button data-cam="1" type="button" class="cam-btn px-2 py-1 rounded border border-[var(--border)] font-medium cursor-pointer text-[var(--muted-foreground)]">Links 3/4</button>
+              <button data-cam="2" type="button" class="cam-btn px-2 py-1 rounded border border-[var(--border)] font-medium cursor-pointer text-[var(--muted-foreground)]">Rechts 3/4</button>
+              <button data-cam="3" type="button" class="cam-btn px-2 py-1 rounded border border-[var(--border)] font-medium cursor-pointer text-[var(--muted-foreground)]">Hinten / USB-C</button>
+            </div>
+
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-[var(--foreground)] font-medium">
+              <input id="chkExplode" type="checkbox" class="accent-[var(--primary)]" />
+              Explosionsansicht
+            </label>
+          </div>
+
+          <!-- Canvas Container -->
+          <div class="relative w-full bg-[var(--content)]" style="aspect-ratio: 16 / 10;">
+            <canvas id="stage" class="block w-full h-full" aria-label="Isometrische LEGO BR 423 Bauansicht"></canvas>
+            <div class="absolute top-3 left-3 flex items-center gap-2 pointer-events-none">
+              <span id="stepBigNum" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#2563eb] text-white font-bold text-lg shadow">1</span>
+              <span id="stepOverlayTitle" class="px-2.5 py-1 rounded bg-[var(--card)]/90 border border-[var(--border)] text-xs font-semibold shadow-sm"></span>
+            </div>
+            <div class="absolute bottom-2.5 right-3 px-2 py-0.5 rounded bg-[var(--card)]/85 border border-[var(--border)] text-xs text-[var(--muted-foreground)] pointer-events-none">
+              Goldene Kontur = neue Teile
+            </div>
+          </div>
+
+          <!-- Step Navigation Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 border-t border-[var(--border)] bg-[var(--card)]">
+            <button id="btnPrev" type="button" class="px-3 py-1.5 rounded border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+              ← Zurück
+            </button>
+            <div id="stepPills" class="flex flex-wrap items-center justify-center gap-1" role="group" aria-label="Schritt wählen"></div>
+            <button id="btnNext" type="button" class="px-3 py-1.5 rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+              Weiter →
+            </button>
+          </div>
+        </section>
+
+        <!-- LEGO Classic Step Callout Panel -->
+        <aside class="lg:col-span-4 space-y-3 min-w-0">
+          <div class="lego-callout bg-[var(--card)] rounded-xl p-3.5 space-y-3">
+            <div class="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-2">
+              <h2 id="calloutHeading" class="text-sm font-bold text-[var(--foreground)]">Teile für Schritt 1</h2>
+              <span id="stepPieceCount" class="px-2 py-0.5 rounded bg-[#2563eb]/15 text-[#2563eb] font-mono text-xs font-bold tabular-nums">–</span>
+            </div>
+            <ul id="stepPartsList" class="space-y-2 text-xs"></ul>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2">
+            <h3 class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Bautipp &amp; Maßprüfung</h3>
+            <p id="stepNote" class="text-xs leading-relaxed text-[var(--foreground)]"></p>
+            <div class="pt-2 border-t border-[var(--border)] grid grid-cols-2 gap-2 text-xs font-mono text-[var(--muted-foreground)]">
+              <div>Fortschritt: <span id="progressCount" class="text-[var(--foreground)] font-semibold tabular-nums">–</span></div>
+              <div class="text-right">Höhe: <span id="heightReadout" class="text-[var(--foreground)] font-semibold tabular-nums">–</span></div>
+            </div>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 text-xs text-[var(--muted-foreground)] space-y-1">
+            <div class="font-semibold text-[var(--foreground)]">ESP32-C6 Passform (geprüft)</div>
+            <ul class="space-y-0.5 list-disc list-inside">
+              <li>Innenfach: <span class="font-mono text-[var(--foreground)]">48,0 × 16,0 × 25,6 mm</span> (Board: 44,5 × 10,6 × 24,6 mm)</li>
+              <li>Frontfenster: <span class="font-mono text-[var(--foreground)]">48,0 × 19,2 mm</span> (Display: 32,9 × 17,8 mm)</li>
+              <li>USB-C-Ausschnitt hinten: <span class="font-mono text-[var(--foreground)]">16,0 × 19,2 mm</span></li>
+              <li>Dach komplett abnehmbar (Service &amp; BOOT-Taster)</li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <!-- VIEW 2: FULL BOM & BRICKLINK XML -->
+    <section id="viewBom" class="hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="space-y-0.5">
+          <h2 class="text-sm font-bold">Vollständige Teileliste (Pick a Brick / BrickLink)</h2>
+          <p id="bomSummary" class="text-xs text-[var(--muted-foreground)]">Automatisch aus allen 8 Bauschritten aggregiert.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnCopyXml" type="button" class="px-3 py-1.5 rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer">
+            BrickLink Wanted-List XML kopieren
+          </button>
+          <span id="copyStatus" class="text-xs text-[var(--muted-foreground)]"></span>
+        </div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-x-auto">
+        <table class="w-full text-xs text-left border-collapse">
+          <thead class="border-b border-[var(--border)] text-[var(--muted-foreground)] uppercase tracking-wide">
+            <tr>
+              <th class="px-3 py-2.5">Farbe</th>
+              <th class="px-3 py-2.5">Design-ID</th>
+              <th class="px-3 py-2.5">Bauteil (Deutsch)</th>
+              <th class="px-3 py-2.5">BrickLink Farbe</th>
+              <th class="px-3 py-2.5 text-right">Menge</th>
+            </tr>
+          </thead>
+          <tbody id="bomBody" class="divide-y divide-[var(--border)]"></tbody>
+        </table>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)]">BrickLink XML Vorschau</h3>
+          <span class="text-xs text-[var(--muted-foreground)]">Upload unter BrickLink → Wanted List → Upload</span>
+        </div>
+        <pre id="xmlPreview" class="p-3 rounded bg-[var(--content)] border border-[var(--border)] font-mono text-xs overflow-x-auto max-h-64 whitespace-pre"></pre>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // Official BrickLink Color Catalog (IDs & sRGB hex)
+      const COLORS = {
+        RED:  { name: 'Rot',              blName: 'Red',              blId: 5,  hex: '#C91A09' },
+        WHT:  { name: 'Weiß',             blName: 'White',            blId: 1,  hex: '#F2F3F2' },
+        BLK:  { name: 'Schwarz',          blName: 'Black',            blId: 11, hex: '#1B2A34' },
+        DBG:  { name: 'Dunkelgrau',       blName: 'Dark Bluish Gray', blId: 85, hex: '#63696E' },
+        LBG:  { name: 'Hellgrau',         blName: 'Light Bluish Gray',blId: 86, hex: '#A0A5A9' },
+        BRN:  { name: 'Rotbraun',         blName: 'Reddish Brown',    blId: 88, hex: '#5C3118' },
+        GRN:  { name: 'Grün',             blName: 'Green',            blId: 6,  hex: '#198744' },
+        TYEL: { name: 'Trans-Gelb',       blName: 'Trans-Yellow',     blId: 19, hex: '#F7D133', alpha: 0.88 },
+      };
+
+      // Authoritative Part Catalog (real LEGO System Design IDs)
+      const PARTS = {
+        '3035':  { name: 'Platte 4×8',                        kind: 'plate' },
+        '3034':  { name: 'Platte 2×8',                        kind: 'plate' },
+        '4477':  { name: 'Platte 1×10 (Schwelle)',            kind: 'plate' },
+        '4073':  { name: 'Rundplatte 1×1',                    kind: 'round_plate' },
+        '3020':  { name: 'Platte 2×4',                        kind: 'plate' },
+        '4162':  { name: 'Fliese 1×8 (Schiene)',              kind: 'tile' },
+        '3022':  { name: 'Platte 2×2',                        kind: 'plate' },
+        '3036':  { name: 'Platte 6×8',                        kind: 'plate' },
+        '15573': { name: 'Jumper-Platte 1×2 (1 Noppe mittig)',kind: 'jumper' },
+        '3795':  { name: 'Platte 2×6',                        kind: 'plate' },
+        '3068b': { name: 'Fliese 2×2',                        kind: 'tile' },
+        '3009':  { name: 'Stein 1×6',                         kind: 'brick' },
+        '87087': { name: 'Stein 1×1 m. Noppe seitlich',       kind: 'snot_brick' },
+        '11211': { name: 'Stein 1×2 m. 2 Noppen seitlich',    kind: 'snot_brick' },
+        '3005':  { name: 'Stein 1×1',                         kind: 'brick' },
+        '98138': { name: 'Rundfliese 1×1',                    kind: 'round_tile_front' },
+        '3004':  { name: 'Stein 1×2',                         kind: 'brick' },
+        '3622':  { name: 'Stein 1×3',                         kind: 'brick' },
+        '3024':  { name: 'Platte 1×1',                        kind: 'plate' },
+        '3666':  { name: 'Platte 1×6',                        kind: 'plate' },
+        '3710':  { name: 'Platte 1×4',                        kind: 'plate' },
+        '3460':  { name: 'Platte 1×8',                        kind: 'plate' },
+        '11477': { name: 'Rundschräge 2×1 (Curved Slope)',    kind: 'curved_slope' },
+        '2431':  { name: 'Fliese 1×4',                        kind: 'tile' },
+        '3031':  { name: 'Platte 4×4',                        kind: 'plate' },
+        '2412b': { name: 'Gitterfliese 1×2',                  kind: 'grille' },
+      };
+
+      // Single authoritative 8-step brick model
+      // Units: x in [0..10) studs, y in [0..8) studs (y=0 front), z in plates (1 plate = 3.2 mm)
+      const STEPS = [
+        {
+          id: 1,
+          title: 'Gleisbett & Holzschwellen',
+          note: 'Lege die drei grauen Basisplatten zu einer stabilen 10×8-Grundplatte (80 × 64 mm) zusammen. Die vier rotbraunen 1×10-Schwellen verriegeln alle Nähte fest. Die schwarze 2×4-Platte bildet das Fundament des Drehgestells.',
+          pieces: [
+            { id: '3035', c: 'DBG', x: 0, y: 0, z: 0, w: 4, d: 8, h: 1 },
+            { id: '3034', c: 'DBG', x: 4, y: 0, z: 0, w: 2, d: 8, h: 1 },
+            { id: '3035', c: 'DBG', x: 6, y: 0, z: 0, w: 4, d: 8, h: 1 },
+            { id: '4477', c: 'BRN', x: 0, y: 0, z: 1, w: 10, d: 1, h: 1 },
+            { id: '4477', c: 'BRN', x: 0, y: 2, z: 1, w: 10, d: 1, h: 1 },
+            { id: '4477', c: 'BRN', x: 0, y: 5, z: 1, w: 10, d: 1, h: 1 },
+            { id: '4477', c: 'BRN', x: 0, y: 7, z: 1, w: 10, d: 1, h: 1 },
+            { id: '4073', c: 'DBG', x: 0, y: 1, z: 1, w: 1, d: 1, h: 1 },
+            { id: '4073', c: 'DBG', x: 9, y: 1, z: 1, w: 1, d: 1, h: 1 },
+            { id: '4073', c: 'DBG', x: 0, y: 6, z: 1, w: 1, d: 1, h: 1 },
+            { id: '4073', c: 'DBG', x: 9, y: 6, z: 1, w: 1, d: 1, h: 1 },
+            { id: '3020', c: 'BLK', x: 3, y: 3, z: 1, w: 4, d: 2, h: 1 },
+          ],
+        },
+        {
+          id: 2,
+          title: 'Schienen & Drehgestell',
+          note: 'Die hellgrauen 1×8-Fliesen sitzen im originalgetreuen LEGO-Eisenbahnabstand (4 Noppen Innenweite). Die beiden schwarzen 2×4-Platten in der Mitte tragen später den Führerstand bündig auf Schienenoberkante.',
+          pieces: [
+            { id: '4162', c: 'LBG', x: 2, y: 0, z: 2, w: 1, d: 8, h: 1 },
+            { id: '4162', c: 'LBG', x: 7, y: 0, z: 2, w: 1, d: 8, h: 1 },
+            { id: '3020', c: 'BLK', x: 3, y: 2, z: 2, w: 4, d: 2, h: 1 },
+            { id: '3020', c: 'BLK', x: 3, y: 4, z: 2, w: 4, d: 2, h: 1 },
+          ],
+        },
+        {
+          id: 3,
+          title: 'Wagenboden, Kupplung & Display-Auflage',
+          note: 'Die graue 2×2-Platte verbindet die vordere Schwelle direkt mit dem 6×8-Wagenboden — darauf sitzt die Scharfenberg-Kupplung bombenfest. Die drei glatten 2×2-Fliesen innen bilden die Auflagefläche für den ESP32-C6.',
+          pieces: [
+            { id: '3022',  c: 'DBG', x: 4, y: 0, z: 2, w: 2, d: 2, h: 1 },
+            { id: '3036',  c: 'DBG', x: 1, y: 1, z: 3, w: 8, d: 6, h: 1 },
+            { id: '15573', c: 'BLK', x: 4, y: 0, z: 3, w: 2, d: 1, h: 1 },
+            { id: '4073',  c: 'DBG', x: 4.5, y: 0, z: 4, w: 1, d: 1, h: 1, halfStud: true },
+            { id: '3795',  c: 'DBG', x: 2, y: 2, z: 4, w: 6, d: 2, h: 1 },
+            { id: '3795',  c: 'DBG', x: 2, y: 4, z: 4, w: 6, d: 2, h: 1 },
+            { id: '3068b', c: 'LBG', x: 2, y: 2, z: 5, w: 2, d: 2, h: 1 },
+            { id: '3068b', c: 'LBG', x: 4, y: 2, z: 5, w: 2, d: 2, h: 1 },
+            { id: '3068b', c: 'LBG', x: 6, y: 2, z: 5, w: 2, d: 2, h: 1 },
+          ],
+        },
+        {
+          id: 4,
+          title: 'BR-423 Front, Lichter & S-Bahn-Logo',
+          note: 'Die typische weiße Frontbinde entsteht mit SNOT-Steinen (Noppe nach vorn). Links und rechts sitzen trans-gelbe Scheinwerfer-Fliesen, mittig auf dem Jumper-Stein das grüne S-Bahn-Emblem.',
+          pieces: [
+            { id: '3009',  c: 'RED',  x: 1, y: 1, z: 4, w: 1, d: 6, h: 3 },
+            { id: '3009',  c: 'RED',  x: 8, y: 1, z: 4, w: 1, d: 6, h: 3 },
+            { id: '3009',  c: 'RED',  x: 2, y: 6, z: 4, w: 6, d: 1, h: 3 },
+            { id: '87087', c: 'WHT',  x: 2, y: 1, z: 4, w: 1, d: 1, h: 3, snotFront: true },
+            { id: '3005',  c: 'WHT',  x: 3, y: 1, z: 4, w: 1, d: 1, h: 3 },
+            { id: '11211', c: 'WHT',  x: 4, y: 1, z: 4, w: 2, d: 1, h: 3, snotFront: true },
+            { id: '3005',  c: 'WHT',  x: 6, y: 1, z: 4, w: 1, d: 1, h: 3 },
+            { id: '87087', c: 'WHT',  x: 7, y: 1, z: 4, w: 1, d: 1, h: 3, snotFront: true },
+            // Front SNOT details (attached flush against y=1 front face)
+            { id: '98138', c: 'TYEL', x: 2, y: 0.65, z: 4.55, w: 1, d: 0.35, h: 1.9, frontTile: true },
+            { id: '98138', c: 'TYEL', x: 7, y: 0.65, z: 4.55, w: 1, d: 0.35, h: 1.9, frontTile: true },
+            { id: '15573', c: 'WHT',  x: 4, y: 0.65, z: 4.65, w: 2, d: 0.35, h: 1.7, frontPlate: true },
+            { id: '98138', c: 'GRN',  x: 4.5, y: 0.35, z: 4.65, w: 1, d: 0.30, h: 1.7, frontTile: true, badgeS: true },
+          ],
+        },
+        {
+          id: 5,
+          title: 'Führerstand-Wände & USB-C-Schacht',
+          note: 'Zwei Lagen Steine formen das offene Frontfenster (48 × 19,2 mm). Die schwarzen Seitensteine deuten die Seitenfenster an. Hinten bleibt ein 16 × 19,2 mm Schacht frei für das USB-C-Kabel. Die zwei inneren Anschläge halten den ESP32 sicher nach vorn.',
+          pieces: [
+            // Front A-pillars
+            { id: '3005', c: 'RED', x: 1, y: 1, z: 7,  w: 1, d: 1, h: 3 },
+            { id: '3005', c: 'RED', x: 1, y: 1, z: 10, w: 1, d: 1, h: 3 },
+            { id: '3005', c: 'RED', x: 8, y: 1, z: 7,  w: 1, d: 1, h: 3 },
+            { id: '3005', c: 'RED', x: 8, y: 1, z: 10, w: 1, d: 1, h: 3 },
+            // Left & right walls (black side windows + red pillars)
+            { id: '3004', c: 'BLK', x: 1, y: 2, z: 7,  w: 1, d: 2, h: 3 },
+            { id: '3004', c: 'BLK', x: 1, y: 2, z: 10, w: 1, d: 2, h: 3 },
+            { id: '3622', c: 'RED', x: 1, y: 4, z: 7,  w: 1, d: 3, h: 3 },
+            { id: '3622', c: 'RED', x: 1, y: 4, z: 10, w: 1, d: 3, h: 3 },
+            { id: '3004', c: 'BLK', x: 8, y: 2, z: 7,  w: 1, d: 2, h: 3 },
+            { id: '3004', c: 'BLK', x: 8, y: 2, z: 10, w: 1, d: 2, h: 3 },
+            { id: '3622', c: 'RED', x: 8, y: 4, z: 7,  w: 1, d: 3, h: 3 },
+            { id: '3622', c: 'RED', x: 8, y: 4, z: 10, w: 1, d: 3, h: 3 },
+            // Rear wall leaving x=4..5 open for USB-C cable
+            { id: '3004', c: 'RED', x: 2, y: 6, z: 7,  w: 2, d: 1, h: 3 },
+            { id: '3004', c: 'RED', x: 2, y: 6, z: 10, w: 2, d: 1, h: 3 },
+            { id: '3004', c: 'RED', x: 6, y: 6, z: 7,  w: 2, d: 1, h: 3 },
+            { id: '3004', c: 'RED', x: 6, y: 6, z: 10, w: 2, d: 1, h: 3 },
+            // Interior PCB backstops
+            { id: '3004', c: 'BLK', x: 2, y: 4, z: 5,  w: 2, d: 1, h: 3 },
+            { id: '3004', c: 'BLK', x: 6, y: 4, z: 5,  w: 2, d: 1, h: 3 },
+          ],
+        },
+        {
+          id: 6,
+          title: 'ESP32-C6-Touch-LCD-1.47 einsetzen',
+          note: 'Schiebe das Board im Querformat (Display nach vorn, USB-C nach hinten/rechts zeigend) von oben auf die glatten grauen 2×2-Fliesen. Führe das USB-C-Kabel durch den hinteren Schacht. Tipp: Ein schmaler Moosgummistreifen hinten dämpft eventuelles Spiel.',
+          hasHardware: true,
+          pieces: [],
+        },
+        {
+          id: 7,
+          title: 'Fensterrahmen & weißer Stirnstreifen',
+          note: 'Die schwarze 1×6-Platte schließt die Windschutzscheibe bündig nach oben ab. Direkt darüber folgt der ikonische weiße BR-423-Stirnstreifen. Die 1×8-Platten hinten überbrücken den USB-C-Auslass.',
+          pieces: [
+            // Layer z=13
+            { id: '3024', c: 'RED', x: 1, y: 1, z: 13, w: 1, d: 1, h: 1 },
+            { id: '3666', c: 'BLK', x: 2, y: 1, z: 13, w: 6, d: 1, h: 1 },
+            { id: '3024', c: 'RED', x: 8, y: 1, z: 13, w: 1, d: 1, h: 1 },
+            { id: '3710', c: 'RED', x: 1, y: 2, z: 13, w: 1, d: 4, h: 1 },
+            { id: '3710', c: 'RED', x: 8, y: 2, z: 13, w: 1, d: 4, h: 1 },
+            { id: '3460', c: 'RED', x: 1, y: 6, z: 13, w: 8, d: 1, h: 1 },
+            // Layer z=14
+            { id: '3024', c: 'RED', x: 1, y: 1, z: 14, w: 1, d: 1, h: 1 },
+            { id: '3666', c: 'WHT', x: 2, y: 1, z: 14, w: 6, d: 1, h: 1 },
+            { id: '3024', c: 'RED', x: 8, y: 1, z: 14, w: 1, d: 1, h: 1 },
+            { id: '3710', c: 'RED', x: 1, y: 2, z: 14, w: 1, d: 4, h: 1 },
+            { id: '3710', c: 'RED', x: 8, y: 2, z: 14, w: 1, d: 4, h: 1 },
+            { id: '3460', c: 'RED', x: 1, y: 6, z: 14, w: 8, d: 1, h: 1 },
+          ],
+        },
+        {
+          id: 8,
+          title: 'Abnehmbares Dach & Klima-Aggregat',
+          note: 'Das komplette Dach auf der roten 6×8-Platte lässt sich jederzeit einfach abheben (z. B. um den BOOT-Taster zum WLAN-Reset 4 s gedrückt zu halten). Die grauen Gitterfliesen stellen das Dach-Klimaaggregat der BR 423 dar.',
+          isRoof: true,
+          pieces: [
+            { id: '3036',  c: 'RED', x: 1, y: 1, z: 15, w: 8, d: 6, h: 1 },
+            // Left curved roof slopes (curving down toward -X)
+            { id: '11477', c: 'RED', x: 1, y: 1, z: 16, w: 2, d: 1, h: 2, slopeDir: '-x' },
+            { id: '11477', c: 'RED', x: 1, y: 2, z: 16, w: 2, d: 1, h: 2, slopeDir: '-x' },
+            { id: '11477', c: 'RED', x: 1, y: 3, z: 16, w: 2, d: 1, h: 2, slopeDir: '-x' },
+            { id: '11477', c: 'RED', x: 1, y: 4, z: 16, w: 2, d: 1, h: 2, slopeDir: '-x' },
+            { id: '11477', c: 'RED', x: 1, y: 5, z: 16, w: 2, d: 1, h: 2, slopeDir: '-x' },
+            { id: '11477', c: 'RED', x: 1, y: 6, z: 16, w: 2, d: 1, h: 2, slopeDir: '-x' },
+            // Right curved roof slopes (curving down toward +X)
+            { id: '11477', c: 'RED', x: 7, y: 1, z: 16, w: 2, d: 1, h: 2, slopeDir: '+x' },
+            { id: '11477', c: 'RED', x: 7, y: 2, z: 16, w: 2, d: 1, h: 2, slopeDir: '+x' },
+            { id: '11477', c: 'RED', x: 7, y: 3, z: 16, w: 2, d: 1, h: 2, slopeDir: '+x' },
+            { id: '11477', c: 'RED', x: 7, y: 4, z: 16, w: 2, d: 1, h: 2, slopeDir: '+x' },
+            { id: '11477', c: 'RED', x: 7, y: 5, z: 16, w: 2, d: 1, h: 2, slopeDir: '+x' },
+            { id: '11477', c: 'RED', x: 7, y: 6, z: 16, w: 2, d: 1, h: 2, slopeDir: '+x' },
+            // Roof center trim & AC pod
+            { id: '2431',  c: 'RED', x: 3, y: 1, z: 16, w: 4, d: 1, h: 1 },
+            { id: '2431',  c: 'RED', x: 3, y: 6, z: 16, w: 4, d: 1, h: 1 },
+            { id: '3031',  c: 'LBG', x: 3, y: 2, z: 16, w: 4, d: 4, h: 1 },
+            { id: '2412b', c: 'LBG', x: 3, y: 2, z: 17, w: 2, d: 1, h: 1 },
+            { id: '2412b', c: 'LBG', x: 5, y: 2, z: 17, w: 2, d: 1, h: 1 },
+            { id: '2431',  c: 'LBG', x: 3, y: 3, z: 17, w: 4, d: 1, h: 1 },
+            { id: '2431',  c: 'LBG', x: 3, y: 4, z: 17, w: 4, d: 1, h: 1 },
+            { id: '2412b', c: 'LBG', x: 3, y: 5, z: 17, w: 2, d: 1, h: 1 },
+            { id: '2412b', c: 'LBG', x: 5, y: 5, z: 17, w: 2, d: 1, h: 1 },
+          ],
+        },
+      ];
+
+      // Compute total BOM automatically from STEPS
+      function computeBom(piecesList) {
+        const map = new Map();
+        for (const p of piecesList) {
+          const key = `${p.id}|${p.c}`;
+          if (!map.has(key)) {
+            map.set(key, { id: p.id, c: p.c, qty: 0 });
+          }
+          map.get(key).qty++;
+        }
+        return Array.from(map.values()).sort((a, b) => {
+          if (COLORS[a.c].name !== COLORS[b.c].name) return COLORS[a.c].name.localeCompare(COLORS[b.c].name, 'de');
+          return a.id.localeCompare(b.id);
+        });
+      }
+
+      const allPieces = STEPS.flatMap((s) => s.pieces);
+      const totalBom = computeBom(allPieces);
+      const totalCount = allPieces.length;
+
+      // UI State
+      let currentStep = 0; // 0-indexed (0..7)
+      let camPreset = 0;   // 0=Vorne 3/4, 1=Links 3/4, 2=Rechts 3/4, 3=Hinten/USB-C
+      let explode = false;
+
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+
+      // 4 Isometric camera angles (yaw degrees around vertical Z axis)
+      const CAM_YAWS = [-34, 42, -138, 146]; // -34 shows front (y=0) + right side; 146 shows rear USB-C!
+
+      function shadeHex(hex, factor) {
+        const h = hex.replace('#', '');
+        const r = Math.max(0, Math.min(255, Math.round(parseInt(h.slice(0, 2), 16) * factor)));
+        const g = Math.max(0, Math.min(255, Math.round(parseInt(h.slice(2, 4), 16) * factor)));
+        const b = Math.max(0, Math.min(255, Math.round(parseInt(h.slice(4, 6), 16) * factor)));
+        return `rgb(${r},${g},${b})`;
+      }
+
+      // Project world coordinates (studs X, Y; plates Z * 0.4) to 2D canvas
+      function makeProjector(w, h) {
+        const yaw = (CAM_YAWS[camPreset] * Math.PI) / 180;
+        const pitch = (29 * Math.PI) / 180;
+        const cy = Math.cos(yaw), sy = Math.sin(yaw);
+        const cp = Math.cos(pitch), sp = Math.sin(pitch);
+        const scale = Math.min(w / 17.5, h / 12.2);
+        const cx = w * 0.5;
+        const cz = h * 0.62;
+        const targetX = 5.0;
+        const targetY = 4.0;
+        const targetZ = explode ? 4.4 : 3.2;
+
+        return {
+          scale,
+          yaw,
+          project(wx, wy, wzPlates) {
+            const x = wx - targetX;
+            const y = wy - targetY;
+            const z = wzPlates * 0.40 - targetZ; // authentic 3.2 / 8.0 = 0.40 plate-to-stud ratio
+            const rx = x * cy - y * sy;
+            const ry = x * sy + y * cy;
+            const sx = cx + rx * scale;
+            const syPx = cz - (z * cp - ry * sp) * scale;
+            const depth = ry * cp + z * sp;
+            return { x: sx, y: syPx, d: depth };
+          },
+        };
+      }
+
+      function drawPoly(pts, fill, stroke, lineWidth = 1.0, alpha = 1.0) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = lineWidth;
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawFaceIfVisible(pts, fill, stroke, lw, alpha = 1.0) {
+        // Screen-space signed area (CCW check in screen coords)
+        let area = 0;
+        for (let i = 0; i < pts.length; i++) {
+          const a = pts[i], b = pts[(i + 1) % pts.length];
+          area += (b.x - a.x) * (b.y + a.y);
+        }
+        if (area >= 0) return; // back-facing
+        drawPoly(pts, fill, stroke, lw, alpha);
+      }
+
+      function getZOffset(stepNum) {
+        if (!explode) return 0;
+        if (stepNum <= 1) return 0;
+        if (stepNum === 2) return 1.0;
+        if (stepNum === 3) return 2.2;
+        if (stepNum === 4) return 3.3;
+        if (stepNum === 5) return 4.2;
+        if (stepNum === 6) return 5.8; // ESP32 lifts clearly
+        if (stepNum === 7) return 6.2;
+        return 8.5; // Lift-off roof rises clearly
+      }
+
+      function drawBoxItem(proj, x, y, z, w, d, h, colorObj, isNew, opts = {}) {
+        const strokeCol = isNew ? '#F59E0B' : 'rgba(10,14,22,0.52)';
+        const lw = isNew ? 1.8 : 0.85;
+        const alpha = colorObj.alpha || 1.0;
+
+        const p = [
+          proj.project(x,     y,     z),     // 0
+          proj.project(x + w, y,     z),     // 1
+          proj.project(x + w, y + d, z),     // 2
+          proj.project(x,     y + d, z),     // 3
+          proj.project(x,     y,     z + h), // 4
+          proj.project(x + w, y,     z + h), // 5
+          proj.project(x + w, y + d, z + h), // 6
+          proj.project(x,     y + d, z + h), // 7
+        ];
+
+        const baseHex = colorObj.hex;
+        const cTop   = shadeHex(baseHex, 1.12);
+        const cFront = shadeHex(baseHex, 0.90); // -Y
+        const cBack  = shadeHex(baseHex, 0.72); // +Y
+        const cLeft  = shadeHex(baseHex, 0.80); // -X
+        const cRight = shadeHex(baseHex, 0.98); // +X
+
+        // Handle round plate / round tile visually as octagon prism
+        if (opts.roundCyl) {
+          drawRoundCylinder(proj, x + w * 0.5, y + d * 0.5, z, h, Math.min(w, d) * 0.46, baseHex, strokeCol, lw, alpha, !opts.noStud);
+          return;
+        }
+        if (opts.frontTile) {
+          drawFrontRoundDisc(proj, x + w * 0.5, y + d, z + h * 0.5, Math.min(w, h * 0.4) * 0.46, d, baseHex, strokeCol, lw, alpha, opts.badgeS);
+          return;
+        }
+        if (opts.slopeDir) {
+          drawCurvedSlope(proj, x, y, z, w, d, h, opts.slopeDir, baseHex, strokeCol, lw);
+          return;
+        }
+
+        // Standard box faces sorted by screen-space visibility
+        drawFaceIfVisible([p[0], p[1], p[5], p[4]], cFront, strokeCol, lw, alpha); // -Y front
+        drawFaceIfVisible([p[1], p[2], p[6], p[5]], cRight, strokeCol, lw, alpha); // +X right
+        drawFaceIfVisible([p[2], p[3], p[7], p[6]], cBack,  strokeCol, lw, alpha); // +Y back
+        drawFaceIfVisible([p[3], p[0], p[4], p[7]], cLeft,  strokeCol, lw, alpha); // -X left
+        drawFaceIfVisible([p[4], p[5], p[6], p[7]], cTop,   strokeCol, lw, alpha); // +Z top
+
+        // Grille slats detail on 2412b
+        if (opts.kind === 'grille') {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+          ctx.lineWidth = 1.1;
+          for (let i = 1; i <= 5; i++) {
+            const gx = x + (w * i) / 6;
+            const a = proj.project(gx, y + 0.14, z + h + 0.02);
+            const b = proj.project(gx, y + d - 0.14, z + h + 0.02);
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // Top studs (skip tiles, grilles, front plates)
+        const skipStuds = opts.kind === 'tile' || opts.kind === 'grille' || opts.frontPlate;
+        if (!skipStuds && !opts.noStud) {
+          if (opts.kind === 'jumper') {
+            drawStud(proj, x + w * 0.5, y + d * 0.5, z + h, baseHex, isNew ? '#F59E0B' : 'rgba(10,14,22,0.42)');
+          } else {
+            const nx = Math.max(1, Math.round(w));
+            const ny = Math.max(1, Math.round(d));
+            for (let ix = 0; ix < nx; ix++) {
+              for (let iy = 0; iy < ny; iy++) {
+                drawStud(proj, x + ix + 0.5, y + iy + 0.5, z + h, baseHex, isNew ? '#F59E0B' : 'rgba(10,14,22,0.38)');
+              }
+            }
+          }
+        }
+      }
+
+      function drawStud(proj, sx, sy, sz, baseHex, strokeCol) {
+        const rx = 0.28;
+        const sh = 0.42;
+        const top = proj.project(sx, sy, sz + sh);
+        const bot = proj.project(sx, sy, sz);
+        const rPx = Math.max(2.2, rx * proj.scale);
+        const ryPx = rPx * 0.52;
+
+        // Cylinder side
+        ctx.save();
+        ctx.fillStyle = shadeHex(baseHex, 0.85);
+        ctx.beginPath();
+        ctx.ellipse(bot.x, bot.y, rPx, ryPx, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(bot.x - rPx, top.y, rPx * 2, bot.y - top.y);
+        // Top cap
+        ctx.fillStyle = shadeHex(baseHex, 1.22);
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        ctx.ellipse(top.x, top.y, rPx, ryPx, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawRoundCylinder(proj, cx, cy, z, h, rad, baseHex, strokeCol, lw, alpha, withStud) {
+        const segs = 12;
+        const bot = [], top = [];
+        for (let i = 0; i < segs; i++) {
+          const a = (i / segs) * Math.PI * 2;
+          bot.push(proj.project(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad, z));
+          top.push(proj.project(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad, z + h));
+        }
+        // Sides
+        for (let i = 0; i < segs; i++) {
+          const ni = (i + 1) % segs;
+          const quad = [bot[i], bot[ni], top[ni], top[i]];
+          const ang = ((i + 0.5) / segs) * Math.PI * 2;
+          const f = 0.76 + 0.24 * Math.cos(ang - 0.8);
+          drawFaceIfVisible(quad, shadeHex(baseHex, f), strokeCol, lw * 0.7, alpha);
+        }
+        drawPoly(top, shadeHex(baseHex, 1.15), strokeCol, lw, alpha);
+        if (withStud) {
+          drawStud(proj, cx, cy, z + h, baseHex, strokeCol);
+        }
+      }
+
+      function drawFrontRoundDisc(proj, cx, yBack, czPlates, rad, depth, baseHex, strokeCol, lw, alpha, badgeS) {
+        const yFront = yBack - depth;
+        const segs = 14;
+        const backPts = [], frontPts = [];
+        for (let i = 0; i < segs; i++) {
+          const a = (i / segs) * Math.PI * 2;
+          const px = cx + Math.cos(a) * rad;
+          const pz = czPlates + Math.sin(a) * (rad / 0.40);
+          backPts.push(proj.project(px, yBack, pz));
+          frontPts.push(proj.project(px, yFront, pz));
+        }
+        for (let i = 0; i < segs; i++) {
+          const ni = (i + 1) % segs;
+          drawFaceIfVisible([frontPts[i], frontPts[ni], backPts[ni], backPts[i]], shadeHex(baseHex, 0.82), strokeCol, 0.6, alpha);
+        }
+        drawFaceIfVisible(frontPts, shadeHex(baseHex, 1.10), strokeCol, lw, alpha);
+        if (badgeS) {
+          const center = proj.project(cx, yFront - 0.04, czPlates);
+          const camDirFront = Math.cos(proj.yaw) > -0.25;
+          if (camDirFront) {
+            ctx.save();
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = `bold ${Math.max(8, Math.round(proj.scale * 0.56))}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('S', center.x, center.y + 0.5);
+            ctx.restore();
+          }
+        }
+      }
+
+      function drawCurvedSlope(proj, x, y, z, w, d, h, dir, baseHex, strokeCol, lw) {
+        const n = 5;
+        const xHigh = dir === '-x' ? x + w : x;
+        const xLow  = dir === '-x' ? x : x + w;
+        const profile = [];
+        for (let i = 0; i <= n; i++) {
+          const t = i / n; // 0=high flat side, 1=low curved edge
+          const px = xHigh + (xLow - xHigh) * t;
+          const pz = z + h * (1 - 0.72 * t * t);
+          profile.push([px, pz]);
+        }
+        const fPts = profile.map(([px, pz]) => proj.project(px, y, pz));
+        const bPts = profile.map(([px, pz]) => proj.project(px, y + d, pz));
+        const fBotL = proj.project(xLow, y, z);
+        const fBotH = proj.project(xHigh, y, z);
+        const bBotL = proj.project(xLow, y + d, z);
+        const bBotH = proj.project(xHigh, y + d, z);
+
+        // Curved top ribbons
+        for (let i = 0; i < n; i++) {
+          const shade = 1.15 - i * 0.07;
+          const quad = dir === '-x'
+            ? [fPts[i + 1], fPts[i], bPts[i], bPts[i + 1]]
+            : [fPts[i], fPts[i + 1], bPts[i + 1], bPts[i]];
+          drawFaceIfVisible(quad, shadeHex(baseHex, shade), strokeCol, lw * 0.65);
+        }
+        // End caps (-Y front & +Y back)
+        const frontCap = dir === '-x' ? [fBotH, fBotL, ...fPts.slice().reverse()] : [fBotL, fBotH, ...fPts];
+        const backCap  = dir === '-x' ? [bBotL, bBotH, ...bPts] : [bBotH, bBotL, ...bPts.slice().reverse()];
+        drawFaceIfVisible(frontCap, shadeHex(baseHex, 0.90), strokeCol, lw);
+        drawFaceIfVisible(backCap,  shadeHex(baseHex, 0.74), strokeCol, lw);
+
+        // Vertical back face on high side + low lip
+        const highFace = dir === '-x' ? [fBotH, bBotH, bPts[0], fPts[0]] : [bBotH, fBotH, fPts[0], bPts[0]];
+        const lowFace  = dir === '-x' ? [bBotL, fBotL, fPts[n], bPts[n]] : [fBotL, bBotL, bPts[n], fPts[n]];
+        drawFaceIfVisible(highFace, shadeHex(baseHex, 0.85), strokeCol, lw);
+        drawFaceIfVisible(lowFace,  shadeHex(baseHex, 0.80), strokeCol, lw);
+      }
+
+      // Draw Waveshare ESP32-C6-Touch-LCD-1.47 module inside cavity (Step 6+)
+      function drawEsp32Module(proj, zOff) {
+        const x = 2.22, w = 5.56; // 44.5 mm = 5.56 studs
+        const y = 2.08, d = 1.32; // 10.6 mm = 1.32 studs
+        const z = 6.0 + zOff, h = 7.4; // ~24.5 mm tall
+        const p = [
+          proj.project(x,     y,     z),
+          proj.project(x + w, y,     z),
+          proj.project(x + w, y + d, z),
+          proj.project(x,     y + d, z),
+          proj.project(x,     y,     z + h),
+          proj.project(x + w, y,     z + h),
+          proj.project(x + w, y + d, z + h),
+          proj.project(x,     y + d, z + h),
+        ];
+        drawFaceIfVisible([p[0], p[1], p[5], p[4]], '#0B1220', '#38BDF8', 1.2); // front bezel
+        drawFaceIfVisible([p[1], p[2], p[6], p[5]], '#0F5C38', '#14532D', 1.0); // PCB right
+        drawFaceIfVisible([p[2], p[3], p[7], p[6]], '#157A4A', '#0D472A', 1.0); // PCB back
+        drawFaceIfVisible([p[3], p[0], p[4], p[7]], '#0F5C38', '#14532D', 1.0); // PCB left
+        drawFaceIfVisible([p[4], p[5], p[6], p[7]], '#166534', '#0F4526', 1.0); // PCB top
+
+        // Live miniature S3 Gernlinden display face
+        const scr = [
+          proj.project(x + 0.55, y - 0.03, z + 0.9),
+          proj.project(x + w - 0.55, y - 0.03, z + 0.9),
+          proj.project(x + w - 0.55, y - 0.03, z + h - 0.9),
+          proj.project(x + 0.55, y - 0.03, z + h - 0.9),
+        ];
+        // Only draw screen face when viewed from front hemisphere
+        let area = 0;
+        for (let i = 0; i < 4; i++) {
+          const a = scr[i], b = scr[(i + 1) % 4];
+          area += (b.x - a.x) * (b.y + a.y);
+        }
+        if (area < 0) {
+          drawPoly(scr, '#091122', '#3B82F6', 1.0);
+          // Navy header stripe
+          const hdr = [
+            proj.project(x + 0.55, y - 0.05, z + h - 2.1),
+            proj.project(x + w - 0.55, y - 0.05, z + h - 2.1),
+            proj.project(x + w - 0.55, y - 0.05, z + h - 0.9),
+            proj.project(x + 0.55, y - 0.05, z + h - 0.9),
+          ];
+          drawPoly(hdr, '#0A1E5E', null, 0);
+          // 4 S3 departure bars (green, amber, red, green)
+          const rowCols = ['#22C55E', '#F59E0B', '#EF4444', '#22C55E'];
+          for (let r = 0; r < 4; r++) {
+            const rz = z + h - 2.95 - r * 1.02;
+            drawPoly([
+              proj.project(x + 0.72, y - 0.06, rz),
+              proj.project(x + 1.25, y - 0.06, rz),
+              proj.project(x + 1.25, y - 0.06, rz + 0.55),
+              proj.project(x + 0.72, y - 0.06, rz + 0.55),
+            ], '#7B1FA2', null, 0);
+            drawPoly([
+              proj.project(x + 1.5, y - 0.06, rz + 0.12),
+              proj.project(x + 3.5, y - 0.06, rz + 0.12),
+              proj.project(x + 3.5, y - 0.06, rz + 0.42),
+              proj.project(x + 1.5, y - 0.06, rz + 0.42),
+            ], '#CBD5E1', null, 0);
+            drawPoly([
+              proj.project(x + 3.9, y - 0.06, rz + 0.05),
+              proj.project(x + w - 0.75, y - 0.06, rz + 0.05),
+              proj.project(x + w - 0.75, y - 0.06, rz + 0.50),
+              proj.project(x + 3.9, y - 0.06, rz + 0.50),
+            ], rowCols[r], null, 0);
+          }
+        }
+
+        // Subtle USB-C cable tail exiting rear slot (x=4..5, y=6)
+        const c0 = proj.project(5.0, y + d, z + 2.5);
+        const c1 = proj.project(5.0, 6.2, z + 2.5);
+        const c2 = proj.project(5.0, 7.6, z + 1.4);
+        ctx.save();
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = Math.max(3, proj.scale * 0.14);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(c0.x, c0.y);
+        ctx.lineTo(c1.x, c1.y);
+        ctx.lineTo(c2.x, c2.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function renderCanvas() {
+        const dpr = Math.max(1, window.devicePixelRatio || 1);
+        const rect = canvas.getBoundingClientRect();
+        const cw = Math.max(300, Math.round(rect.width));
+        const ch = Math.max(200, Math.round(rect.height));
+        canvas.width = cw * dpr;
+        canvas.height = ch * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, cw, ch);
+
+        const proj = makeProjector(cw, ch);
+
+        // Subtle drafting grid floor under baseplate
+        ctx.save();
+        const isLight = document.documentElement.classList.contains('light');
+        ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.08)' : 'rgba(148,163,184,0.10)';
+        ctx.lineWidth = 1;
+        for (let gx = -1; gx <= 11; gx++) {
+          const a = proj.project(gx, -1, 0);
+          const b = proj.project(gx, 9, 0);
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        }
+        for (let gy = -1; gy <= 9; gy++) {
+          const a = proj.project(-1, gy, 0);
+          const b = proj.project(11, gy, 0);
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        }
+        ctx.restore();
+
+        // Collect all drawable items up to currentStep
+        const drawList = [];
+        for (let sIdx = 0; sIdx <= currentStep; sIdx++) {
+          const st = STEPS[sIdx];
+          const isNew = sIdx === currentStep;
+          const zOff = getZOffset(st.id);
+
+          if (st.hasHardware) {
+            const pHw = proj.project(5.0, 2.75, 9.7 + zOff);
+            drawList.push({ type: 'esp32', depth: pHw.d, zKey: 6.0 + zOff, zOff });
+          }
+
+          for (const piece of st.pieces) {
+            const px = piece.x + piece.w * 0.5;
+            const py = piece.y + piece.d * 0.5;
+            const pz = piece.z + zOff + piece.h * 0.5;
+            const centerProj = proj.project(px, py, pz);
+            drawList.push({
+              type: 'brick',
+              piece,
+              zOff,
+              isNew,
+              depth: centerProj.d,
+              zKey: piece.z + zOff,
+            });
+          }
+        }
+
+        // Painter's algorithm sort: back-to-front, with Z tie-breaker
+        drawList.sort((a, b) => {
+          if (Math.abs(a.depth - b.depth) > 0.08) return b.depth - a.depth;
+          return a.zKey - b.zKey;
+        });
+
+        for (const item of drawList) {
+          if (item.type === 'esp32') {
+            drawEsp32Module(proj, item.zOff);
+          } else {
+            const pc = item.piece;
+            const pMeta = PARTS[pc.id];
+            drawBoxItem(
+              proj,
+              pc.x, pc.y, pc.z + item.zOff,
+              pc.w, pc.d, pc.h,
+              COLORS[pc.c],
+              item.isNew,
+              {
+                kind: pMeta.kind,
+                roundCyl: pMeta.kind === 'round_plate',
+                frontTile: pc.frontTile,
+                frontPlate: pc.frontPlate,
+                badgeS: pc.badgeS,
+                slopeDir: pc.slopeDir,
+              }
+            );
+          }
+        }
+      }
+
+      function renderStepUI() {
+        const st = STEPS[currentStep];
+        document.getElementById('stepBigNum').textContent = String(st.id);
+        document.getElementById('stepOverlayTitle').textContent = st.title;
+        document.getElementById('calloutHeading').textContent = `Teile für Schritt ${st.id}`;
+        document.getElementById('stepNote').textContent = st.note;
+
+        // Parts list for current step
+        const ul = document.getElementById('stepPartsList');
+        ul.innerHTML = '';
+        if (st.hasHardware) {
+          const li = document.createElement('li');
+          li.className = 'flex items-center justify-between gap-2 p-2 rounded bg-[var(--content)] border border-[var(--border)]';
+          li.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-5 h-5 rounded shrink-0 bg-[#157A4A] border border-black/30"></span>
+              <div class="min-w-0">
+                <div class="font-semibold truncate">ESP32-C6-Touch-LCD-1.47</div>
+                <div class="font-mono text-[var(--muted-foreground)]">Waveshare Elektronik-Modul</div>
+              </div>
+            </div>
+            <span class="font-mono font-bold shrink-0">1×</span>
+          `;
+          ul.appendChild(li);
+          document.getElementById('stepPieceCount').textContent = 'Hardware';
+        } else {
+          const stepBom = computeBom(st.pieces);
+          document.getElementById('stepPieceCount').textContent = `${st.pieces.length} Stk.`;
+          for (const row of stepBom) {
+            const col = COLORS[row.c];
+            const li = document.createElement('li');
+            li.className = 'flex items-center justify-between gap-2 p-1.5 rounded bg-[var(--content)] border border-[var(--border)]';
+            li.innerHTML = `
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-5 h-5 rounded shrink-0 border border-black/30" style="background:${col.hex}"></span>
+                <div class="min-w-0">
+                  <div class="font-medium truncate">${PARTS[row.id].name}</div>
+                  <div class="font-mono text-[var(--muted-foreground)]">${row.id} · ${col.name}</div>
+                </div>
+              </div>
+              <span class="font-mono font-bold tabular-nums shrink-0">${row.qty}×</span>
+            `;
+            ul.appendChild(li);
+          }
+        }
+
+        // Progress & height
+        const builtCount = STEPS.slice(0, currentStep + 1).reduce((s, x) => s + x.pieces.length, 0);
+        const maxZ = STEPS.slice(0, currentStep + 1).reduce((mz, x) => {
+          for (const p of x.pieces) mz = Math.max(mz, p.z + p.h);
+          return mz;
+        }, 0);
+        document.getElementById('progressCount').textContent = `${builtCount} / ${totalCount}`;
+        document.getElementById('heightReadout').textContent = `${(maxZ * 3.2).toFixed(1)} mm`;
+
+        // Stepper pills & buttons
+        document.getElementById('btnPrev').disabled = currentStep === 0;
+        document.getElementById('btnNext').disabled = currentStep === STEPS.length - 1;
+        const pills = document.getElementById('stepPills');
+        pills.innerHTML = '';
+        STEPS.forEach((s, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = String(s.id);
+          btn.className = `w-7 h-7 rounded border text-xs font-mono font-bold cursor-pointer ${
+            idx === currentStep
+              ? 'step-pill-active'
+              : 'border-[var(--border)] bg-[var(--content)] text-[var(--muted-foreground)]'
+          }`;
+          btn.addEventListener('click', () => {
+            currentStep = idx;
+            renderAll();
+          });
+          pills.appendChild(btn);
+        });
+      }
+
+      function renderBom() {
+        document.getElementById('totalBadge').textContent = `${totalCount} Teile · ${totalBom.length} Positionen`;
+        document.getElementById('bomSummary').textContent = `${totalCount} LEGO®-Teile (${totalBom.length} verschiedene Farben/Teile) + 1× Waveshare ESP32-C6-Touch-LCD-1.47.`;
+
+        const tbody = document.getElementById('bomBody');
+        tbody.innerHTML = '';
+        for (const row of totalBom) {
+          const col = COLORS[row.c];
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td class="px-3 py-2">
+              <span class="inline-block w-5 h-5 rounded border border-black/30 align-middle" style="background:${col.hex}" title="${col.name}"></span>
+            </td>
+            <td class="px-3 py-2 font-mono font-semibold">${row.id}</td>
+            <td class="px-3 py-2">${PARTS[row.id].name}</td>
+            <td class="px-3 py-2 text-[var(--muted-foreground)]">${col.blName} <span class="font-mono">(ID ${col.blId})</span></td>
+            <td class="px-3 py-2 text-right font-mono font-bold tabular-nums">${row.qty}×</td>
+          `;
+          tbody.appendChild(tr);
+        }
+
+        const xmlLines = ['<INVENTORY>'];
+        for (const row of totalBom) {
+          const col = COLORS[row.c];
+          xmlLines.push(
+            '  <ITEM>',
+            '    <ITEMTYPE>P</ITEMTYPE>',
+            `    <ITEMID>${row.id}</ITEMID>`,
+            `    <COLOR>${col.blId}</COLOR>`,
+            `    <MINQTY>${row.qty}</MINQTY>`,
+            '  </ITEM>'
+          );
+        }
+        xmlLines.push('</INVENTORY>');
+        document.getElementById('xmlPreview').textContent = xmlLines.join('\n');
+      }
+
+      function renderAll() {
+        renderStepUI();
+        renderCanvas();
+      }
+
+      // Wire events
+      document.getElementById('btnPrev').addEventListener('click', () => {
+        if (currentStep > 0) { currentStep--; renderAll(); }
+      });
+      document.getElementById('btnNext').addEventListener('click', () => {
+        if (currentStep < STEPS.length - 1) { currentStep++; renderAll(); }
+      });
+      document.getElementById('chkExplode').addEventListener('change', (e) => {
+        explode = e.target.checked;
+        renderCanvas();
+      });
+
+      document.querySelectorAll('.cam-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          camPreset = parseInt(btn.dataset.cam, 10);
+          document.querySelectorAll('.cam-btn').forEach((b, i) => {
+            b.classList.toggle('step-pill-active', i === camPreset);
+            b.classList.toggle('text-[var(--muted-foreground)]', i !== camPreset);
+          });
+          renderCanvas();
+        });
+      });
+
+      const tabBuild = document.getElementById('tabBuild');
+      const tabBom = document.getElementById('tabBom');
+      const viewBuild = document.getElementById('viewBuild');
+      const viewBom = document.getElementById('viewBom');
+
+      tabBuild.addEventListener('click', () => {
+        tabBuild.classList.add('step-pill-active'); tabBuild.classList.remove('text-[var(--muted-foreground)]');
+        tabBom.classList.remove('step-pill-active'); tabBom.classList.add('text-[var(--muted-foreground)]');
+        viewBuild.classList.remove('hidden'); viewBom.classList.add('hidden');
+        renderCanvas();
+      });
+      tabBom.addEventListener('click', () => {
+        tabBom.classList.add('step-pill-active'); tabBom.classList.remove('text-[var(--muted-foreground)]');
+        tabBuild.classList.remove('step-pill-active'); tabBuild.classList.add('text-[var(--muted-foreground)]');
+        viewBom.classList.remove('hidden'); viewBuild.classList.add('hidden');
+      });
+
+      document.getElementById('btnCopyXml').addEventListener('click', async () => {
+        const xml = document.getElementById('xmlPreview').textContent;
+        const st = document.getElementById('copyStatus');
+        try {
+          await navigator.clipboard.writeText(xml);
+          st.textContent = 'Kopiert!';
+        } catch {
+          st.textContent = 'Bitte unten markieren & kopieren.';
+        }
+        setTimeout(() => { st.textContent = ''; }, 2500);
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (viewBuild.classList.contains('hidden')) return;
+        if (e.key === 'ArrowLeft' && currentStep > 0) { currentStep--; renderAll(); }
+        if (e.key === 'ArrowRight' && currentStep < STEPS.length - 1) { currentStep++; renderAll(); }
+      });
+
+      window.addEventListener('resize', renderCanvas);
+      window.addEventListener('themechange', renderCanvas);
+
+      // Expose read-only model stats for automated validation if inspected
+      window.__LEGO_BR423__ = { STEPS, COLORS, PARTS, totalBom, totalCount };
+
+      renderBom();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

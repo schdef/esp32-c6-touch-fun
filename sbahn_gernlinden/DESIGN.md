@@ -42,6 +42,8 @@ GET https://www.mvg.de/api/bgw-pt/v3/departures?globalId=de:09162:8&transportTyp
 
 ## 2. UI Layout & Delay Highlighting (`320 × 172` Landscape)
 
+![Munich S3 UI Mockup](mockups/ui_mockup.png)
+
 - **Header bar (28 px, DB Navy `#0A1E5E`):**
   - Left button: `[< Donnersb.]` (or `[< Gernlinden]` when flipped)
   - Title: `Gernlinden -> München` / `Donnersb. -> Gernlinden`
@@ -76,6 +78,8 @@ Waveshare **ESP32-C6-Touch-LCD-1.47** dimensions:
 
 ## 4. Five 3D-Printed Enclosure Proposals (Bambu Lab P1S)
 
+![3D-Printed Station Enclosure Proposals](mockups/station_proposals.png)
+
 ### Proposal 1: Classic DB/MVV Hanging Platform Sign ("Zugzielanzeiger") on Cantilever Mast ⭐ *Recommended*
 - **Look:** Iconic dark-blue rectangular hanging indicator suspended under a slender steel-grey cantilever mast with a small base plate and green `(S)` cube emblem on the side.
 - **How it fits:** PCB slides into the hollow blue sign housing from the side; USB-C cable runs seamlessly *down inside the hollow mast* and out the back of the weighted base.
@@ -90,6 +94,7 @@ Waveshare **ESP32-C6-Touch-LCD-1.47** dimensions:
 - **Look:** Miniature iconic red ET 423/BR 423 front face sitting on a short track-sleeper base with headlights and red/white paint bands.
 - **How it fits:** The 1.47" screen forms the upper windshield/destination matrix display; USB-C exits cleanly through the back of the cab.
 - **P1S printability:** Super fun toy/gift aesthetic (~2.5 hours, Signal Red, Black, Matte White, Light Grey). Optional 0.2 mm layer swap or AMS stripe for realism.
+- **LEGO® alternative:** See [`design3_lego/`](design3_lego/) for an **89-piece** brick-built version complete with an interactive 8-step building guide ([`lego_br423_instructions.html`](design3_lego/lego_br423_instructions.html)) and ready-to-upload BrickLink XML ([`bricklink_wanted_list.xml`](design3_lego/bricklink_wanted_list.xml)).
 
 ### Proposal 4: Modern DB Platform Info Pillar ("Bahnsteig-Stele" / DSA)
 - **Look:** Sleek upright DB-style brushed-grey & navy station pillar mounted on a mini gravel-ballast base.
@@ -110,6 +115,8 @@ Waveshare **ESP32-C6-Touch-LCD-1.47** dimensions:
 ---
 
 ## 5. Selected Enclosure: Proposal 1 — 7-Part Single-Color Plug-Together Kit (`cad/`)
+
+![DB Zugzielanzeiger 7-Part 3D Preview](mockups/enclosure_3d_preview.png)
 
 All 7 parts are exported as individual print-oriented STLs in [`cad/`](cad/) (plus the editable FreeCAD source `db_zugzielanzeiger.FCStd`, neutral `db_zugzielanzeiger_assembly.step`, and color-coded 3D viewer model `db_zugzielanzeiger_colored.glb`). All 7 B-Rep solids are verified valid, closed, watertight, and overlap-free (0 pairwise intersections).
 
