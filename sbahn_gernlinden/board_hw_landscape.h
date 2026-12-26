@@ -5,6 +5,8 @@
 #include <Wire.h>
 #include <Arduino_GFX_Library.h>
 
+#include "sbahn_logic.h"
+
 // ─── Verifizierte Pins Waveshare ESP32-C6-Touch-LCD-1.47 ────────────────────
 #define LCD_SCK        1
 #define LCD_MOSI       2
@@ -21,7 +23,14 @@
 #define TOUCH_RST      20
 #define TOUCH_INT      21
 
-// Landscape 320x172 (rotation 3 -> USB-C exits cleanly on the RIGHT side into mast)
+// Landscape 320x172
+// rotation = 1 (ST7789 MX|MV): rotates portrait 90 deg CCW -> USB-C exits RIGHT
+//   into Proposal 1's cantilever mast. Touch mapping: tx = ry, ty = rx.
+// rotation = 3 (ST7789 MY|MV): USB-C exits LEFT. Touch: tx = 319-ry, ty = 171-rx.
+#ifndef LCD_ROTATION
+#define LCD_ROTATION   1
+#endif
+
 #define PANEL_W        172
 #define PANEL_H        320
 #define LCD_W          320
@@ -84,7 +93,7 @@ public:
     );
     panel->begin();
     lcdRegInit();
-    panel->setRotation(3); // Landscape 320x172, USB-C exits RIGHT into cantilever mast
+    panel->setRotation(LCD_ROTATION);
 
     ledcAttach(GFX_BL, 5000, 8);
     ledcWrite(GFX_BL, 235);
@@ -113,32 +122,13 @@ public:
     if ((data[1] & 0x0F) == 0) return false;
     uint16_t rx = ((data[2] & 0x0F) << 8) | data[3];
     uint16_t ry = ((data[4] & 0x0F) << 8) | data[5];
-    // Portrait px = 171 - rx, py = ry; rotation=3 -> lx = py, ly = 171 - px
-    tx = constrain((int16_t)ry, 0, LCD_W - 1);
-    ty = constrain((int16_t)rx, 0, LCD_H - 1);
+    if (!sbahn_logic::isRawTouchValid(rx, ry)) return false;
+    sbahn_logic::mapTouchToLandscape(rx, ry, LCD_ROTATION, tx, ty);
     return true;
   }
 
   static size_t utf8ToCp437(const char *src, char *dst, size_t dstSize) {
-    size_t i = 0;
-    const uint8_t *p = (const uint8_t *)src;
-    while (*p && i + 1 < dstSize) {
-      if (p[0] == 0xC3 && p[1] != 0) {
-        switch (p[1]) {
-          case 0xA4: dst[i++] = (char)0x84; p += 2; continue; // ä
-          case 0xB6: dst[i++] = (char)0x94; p += 2; continue; // ö
-          case 0xBC: dst[i++] = (char)0x81; p += 2; continue; // ü
-          case 0x84: dst[i++] = (char)0x8E; p += 2; continue; // Ä
-          case 0x96: dst[i++] = (char)0x99; p += 2; continue; // Ö
-          case 0x9C: dst[i++] = (char)0x9A; p += 2; continue; // Ü
-          case 0x9F: dst[i++] = (char)0xE1; p += 2; continue; // ß
-          default: break;
-        }
-      }
-      dst[i++] = (char)(*p++);
-    }
-    dst[i] = '\0';
-    return i;
+    return sbahn_logic::utf8ToCp437(src, dst, dstSize);
   }
 
   void drawText(const char *txt, int16_t x, int16_t y, uint8_t size, uint16_t col) {

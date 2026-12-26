@@ -3,3 +3,4 @@ build/
 *.elf
 *.map
 *.FCBak
+sbahn_gernlinden/tests/last_live_snapshot.json

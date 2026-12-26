@@ -1,6 +1,6 @@
 # Munich S3 Departure Monitor — Gernlinden ↔ Donnersbergerbrücke
 
-> **Status:** Implemented & compiled — firmware binaries in `bin/` + 7-part single-color plug-together CAD in `cad/` (zero supports, zero AMS needed) for Bambu Lab P1S.
+> **Status:** Implemented, unit- & live-API-tested, and compiled — verified firmware binaries in `bin/` (`SHA256SUMS.txt`), one-command `flash.sh`, host C++ test suite in `tests/`, and 7-part single-color plug-together CAD in `cad/` for Bambu Lab P1S.
 
 A live departure board for the **Waveshare ESP32-C6-Touch-LCD-1.47** (configured in landscape **320 × 172** mode, matching authentic German DB/MVV platform indicators).
 
@@ -23,8 +23,8 @@ GET https://www.mvg.de/api/bgw-pt/v3/departures?globalId=de:09179:6130&transport
 GET https://www.mvg.de/api/bgw-pt/v3/departures?globalId=de:09162:8&transportTypes=SBAHN&limit=60
 ```
 - **Station ID:** `de:09162:8` (`München Donnersbergerbrücke`, Zone M)
-- **Note:** Because Donnersbergerbrücke serves the entire Munich S-Bahn trunk line (S1–S8), `limit=60` ensures enough S3 entries are returned.
-- **Filter logic:** Keep `label == "S3"` whose `destination` actually reaches Gernlinden (`{"Mammendorf", "Maisach", "Gernlinden"}`) — excluding short-turn trains that end early at `Pasing` or `Olching`.
+- **Note (verified live 2026-12-26):** MVG caps trunk-line responses on `de:09162:8` at ~20–22 departures (~20–25 min window) regardless of `limit=60/80/120`. The firmware therefore performs **adaptive rolling pagination** using `offsetInMinutes` (2-min overlap, deduplicated by `tripCode` / `plannedDepartureTime`, up to 6 pages) so **all 4 upcoming S3 departures** to Gernlinden are reliably shown.
+- **Filter logic:** Keep `label == "S3"` whose `destination` actually reaches Gernlinden (`{"Mammendorf", "Maisach", "Gernlinden", "Malching"}`) — excluding short-turn trains that end early at `Pasing` or `Olching`.
 - **Display:** Next **4 departures**.
 
 ### Relevant JSON Fields

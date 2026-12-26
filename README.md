@@ -45,10 +45,11 @@ A live Munich **S3** departure monitor for **Gernlinden ↔ Donnersbergerbrücke
 
 - **Live MVG v3 API (no API key):**
   - Default view: Next **4 S3 departures** from **Gernlinden → München** (`de:09179:6130`).
-  - **Left on-screen button (`< Donnersb.` ↔ `< Gernlinden`):** Switches to the next **4 S3 departures** from **Donnersbergerbrücke → Gernlinden** (`de:09162:8`, filtering out `Pasing`/`Olching` short turns).
-  - Tap right side to force immediate refresh (auto-refreshes every **30 s**).
+  - **Left on-screen button (`< Donnersb.` ↔ `< Gernlinden`):** Switches to the next **4 S3 departures** from **Donnersbergerbrücke → Gernlinden** (`de:09162:8`, using adaptive `offsetInMinutes` pagination to overcome MVG's ~20-item trunk-line cap and filtering out `Pasing`/`Olching` short turns).
+  - Tap right side to force immediate refresh (auto-refreshes every **30 s**; non-blocking Wi-Fi auto-reconnect if dropped).
+- **Verified logic & orientation:** Core filtering, delay calculation, deduplication, UTF-8/CP437 umlauts, glyph-safe truncation, and landscape touch mapping (`LCD_ROTATION = 1`, USB-C exiting right) live in `sbahn_logic.h` and are covered by `sbahn_gernlinden/tests/run_tests.sh` (**85/85 C++ unit tests + live MVG API integration test**).
 - **Delay & cancellation highlighting:** On time (green countdown), `+1..+4'` (amber tint + badge), `>= +5'` (red tint + badge), cancelled (crimson tint + strikethrough planned time + `FÄLLT AUS`).
-- **Built-in Wi-Fi setup portal:** On first boot (or when holding **`BOOT` / GPIO 9 for ≥ 4 s**), launches `S3-Gernlinden-Setup` at `http://192.168.4.1` and saves credentials persistently in NVS.
+- **Built-in Wi-Fi setup portal:** On first boot (or when holding **`BOOT` / GPIO 9 for ≥ 4 s** with live countdown hint), launches `S3-Gernlinden-Setup` at `http://192.168.4.1` and saves credentials persistently in NVS.
 - **3D-Printable Enclosure ([`sbahn_gernlinden/cad/`](sbahn_gernlinden/cad/)):**
   - Every part prints separately in one solid filament color flat on the build plate with **no AMS and no mid-print color swaps**.
   - **Anthracite Grey:** `01_base_plate.stl` · **Signal Silver:** `02_cantilever_mast.stl` · **DB Navy Blue:** `03_sign_housing.stl`, `04_sign_backplate.stl` · **S-Bahn Green:** `05_sbahn_emblem_green.stl` (with `1.45 mm` recessed front pockets) · **Signal White:** `06_sbahn_ring_white.stl`, `07_sbahn_letter_s_white.stl` (press-fit plugs with `0.18 mm` clearance).
@@ -56,7 +57,13 @@ A live Munich **S3** departure monitor for **Gernlinden ↔ Donnersbergerbrücke
 
 #### Flash prebuilt binary
 
-Using the single merged image (`0x0`, ready to flash directly):
+Once the Waveshare board is plugged in via USB-C, run the helper script (auto-detects `/dev/cu.usbmodem*`, verifies `bin/SHA256SUMS.txt`, and flashes `0x0`):
+
+```bash
+./sbahn_gernlinden/flash.sh
+```
+
+Or flash directly with `esptool`:
 
 ```bash
 esptool --chip esp32c6 --port /dev/cu.usbmodem101 --baud 921600 \
@@ -64,6 +71,12 @@ esptool --chip esp32c6 --port /dev/cu.usbmodem101 --baud 921600 \
 ```
 
 *(The standalone application binary is also included at `sbahn_gernlinden/bin/sbahn_gernlinden.ino.bin` for flashing at offset `0x10000`.)*
+
+#### Run host tests & live API check
+
+```bash
+./sbahn_gernlinden/tests/run_tests.sh
+```
 
 #### Build & flash from source (`arduino-cli`)
 

@@ -1,10 +1,12 @@
 /*
  * Munich S3 Live Departure Monitor — Gernlinden <-> Donnersbergerbrücke
- * Board: Waveshare ESP32-C6-Touch-LCD-1.47 (320x172 landscape, rotation=3)
+ * Board: Waveshare ESP32-C6-Touch-LCD-1.47 (320x172 landscape, rotation=1)
  *
  * Features:
  *   - Default view: Next 4 S3 departures Gernlinden -> München
  *   - Left on-screen button: Switch to next 4 S3 Donnersbergerbrücke -> Gernlinden
+ *     (automatically paginates MVG's ~20-item trunk-line cap via offsetInMinutes
+ *      so all 4 upcoming westbound S3 departures are reliably shown)
  *   - Tap right side: Force immediate refresh (auto-refresh every 30s)
  *   - Delay & cancellation highlighting:
  *       * On time:       green bar + dot + countdown
@@ -24,23 +26,23 @@
 #include <ArduinoJson.h>
 #include <time.h>
 
+#include "sbahn_logic.h"
 #include "board_hw_landscape.h"
 
-static const char *API_GERNLINDEN =
-  "https://www.mvg.de/api/bgw-pt/v3/departures?globalId=de:09179:6130&transportTypes=SBAHN&limit=20";
-static const char *API_DONNERSB =
-  "https://www.mvg.de/api/bgw-pt/v3/departures?globalId=de:09162:8&transportTypes=SBAHN&limit=60";
+using sbahn_logic::Departure;
+using sbahn_logic::MAX_DEP;
+using sbahn_logic::MAX_FETCH_PAGES;
+using sbahn_logic::MAX_OFFSET_MIN;
+using sbahn_logic::VALID_EPOCH_MIN;
 
-static const uint32_t REFRESH_INTERVAL_MS = 30000;
-static const int MAX_DEP = 4;
+static const char *API_GERNLINDEN_BASE =
+  "https://www.mvg.de/api/bgw-pt/v3/departures?globalId=de:09179:6130&transportTypes=SBAHN&limit=20&offsetInMinutes=";
+static const char *API_DONNERSB_BASE =
+  "https://www.mvg.de/api/bgw-pt/v3/departures?globalId=de:09162:8&transportTypes=SBAHN&limit=60&offsetInMinutes=";
 
-struct Departure {
-  char dest[32];
-  char planStr[8];
-  int delayMin;
-  int64_t realEpochSec;
-  bool cancelled;
-};
+static const uint32_t REFRESH_INTERVAL_MS    = 30000;
+static const uint32_t WIFI_RETRY_INTERVAL_MS = 15000;
+static const uint32_t BOOT_RESET_HOLD_MS     = 4000;
 
 SBahnBoard board;
 Preferences prefs;
@@ -57,11 +59,14 @@ int depCount = 0;
 bool fetchOk = false;
 char lastErr[40] = "";
 char lastUpdateStr[8] = "--:--";
-uint32_t lastFetchMs = 0;
-uint32_t lastDrawMs  = 0;
+uint32_t lastFetchMs     = 0;
+uint32_t lastDrawMs      = 0;
+uint32_t lastWifiRetryMs = 0;
 bool needFetch = true;
+bool isFetching = false;
 bool prevTouch = false;
 uint32_t bootHoldStartMs = 0;
+int lastBootHintSec = -1;
 bool leftBtnFlash = false;
 uint32_t leftBtnFlashUntil = 0;
 
@@ -69,18 +74,12 @@ String savedSsid = "";
 String savedPass = "";
 
 // ─── Time Helpers ───────────────────────────────────────────────────────────
-static String formatClockHHMM(time_t t) {
-  struct tm ti;
-  localtime_r(&t, &ti);
-  char buf[8];
-  snprintf(buf, sizeof(buf), "%02d:%02d", ti.tm_hour, ti.tm_min);
-  return String(buf);
-}
-
 static String currentClockStr() {
   time_t now = time(nullptr);
-  if (now < 1700000000) return "--:--";
-  return formatClockHHMM(now);
+  if ((int64_t)now < VALID_EPOCH_MIN) return "--:--";
+  char buf[8];
+  sbahn_logic::formatClockHHMM(now, buf, sizeof(buf));
+  return String(buf);
 }
 
 // ─── Captive Wi-Fi Setup Portal ─────────────────────────────────────────────
@@ -114,20 +113,28 @@ static void handleSetupRoot() {
     html += "<select onchange=\"document.getElementById('ssid').value=this.value\"><option value=''>-- WLAN wählen --</option>" + opts + "</select>";
   }
   html += F(
-    "<input id=ssid name=ssid placeholder='WLAN Name (SSID)' required>"
-    "<input name=pass type=password placeholder='WLAN Passwort'>"
+    "<input id=ssid name=ssid maxlength=32 placeholder='WLAN Name (SSID)' required>"
+    "<input name=pass type=password maxlength=63 placeholder='WLAN Passwort'>"
     "<button type=submit>SPEICHERN &amp; STARTEN</button></form></body></html>"
   );
+  cfgServer->sendHeader("Cache-Control", "no-store");
   cfgServer->send(200, "text/html; charset=utf-8", html);
 }
 
 static void handleSetupSave() {
   String s = cfgServer->arg("ssid");
   String p = cfgServer->arg("pass");
+  s.trim();
+  if (s.length() == 0 || s.length() > 32) {
+    cfgServer->send(400, "text/plain; charset=utf-8", "Ungültiger WLAN-Name (SSID).");
+    return;
+  }
   prefs.begin("sbahn", false);
   prefs.putString("ssid", s);
   prefs.putString("pass", p);
   prefs.end();
+  Serial.printf("[SETUP] WLAN gespeichert: '%s'\n", s.c_str());
+  cfgServer->sendHeader("Cache-Control", "no-store");
   cfgServer->send(200, "text/html; charset=utf-8",
                   "<!doctype html><html><body style='font-family:system-ui;background:#0a1e5e;color:#fff;padding:24px;text-align:center'>"
                   "<h2>Gespeichert!</h2><p>ESP32 startet neu und verbindet sich mit dem WLAN...</p></body></html>");
@@ -202,10 +209,11 @@ static bool connectSavedWifi() {
   }
 
   WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
   WiFi.begin(savedSsid.c_str(), savedPass.c_str());
 
   char msg[64];
-  snprintf(msg, sizeof(msg), "Verbinde mit %s...", savedSsid.c_str());
+  snprintf(msg, sizeof(msg), "Verbinde mit %.32s...", savedSsid.c_str());
   drawConnectingScreen(msg);
 
   uint32_t t0 = millis();
@@ -213,33 +221,46 @@ static bool connectSavedWifi() {
     delay(250);
   }
   if (WiFi.status() == WL_CONNECTED) {
-    Serial.printf("[WIFI] Verbunden! IP=%s\n", WiFi.localIP().toString().c_str());
+    Serial.printf("[WIFI] Verbunden! IP=%s RSSI=%d dBm\n",
+                  WiFi.localIP().toString().c_str(), WiFi.RSSI());
     configTzTime("CET-1CEST,M3.5.0/2,M10.5.0/3", "pool.ntp.org", "time.google.com");
+
+    // Briefly wait for initial NTP sync so the first screen shows live clock & countdowns
+    uint32_t ntpStart = millis();
+    while ((int64_t)time(nullptr) < VALID_EPOCH_MIN && millis() - ntpStart < 3000) {
+      delay(100);
+    }
+    Serial.printf("[NTP] Sync=%s (%ld)\n",
+                  ((int64_t)time(nullptr) >= VALID_EPOCH_MIN) ? "OK" : "ausstehend",
+                  (long)time(nullptr));
     return true;
   }
   Serial.println("[WIFI] Verbindung fehlgeschlagen.");
   return false;
 }
 
-// ─── MVG API Fetch & Filter ─────────────────────────────────────────────────
-static bool fetchDepartures(uint8_t dir) {
-  if (WiFi.status() != WL_CONNECTED) {
-    strlcpy(lastErr, "Kein WLAN", sizeof(lastErr));
-    return false;
-  }
+// ─── MVG API Fetch (adaptive pagination for Donnersbergerbrücke) ────────────
+static bool fetchDeparturesPage(uint8_t dir, int offsetMin, int64_t nowSec,
+                                Departure *accum, int &accumCount,
+                                int &rawItems, int64_t &maxPlanSec) {
+  rawItems = 0;
+  maxPlanSec = 0;
 
   WiFiClientSecure client;
   client.setInsecure(); // public read-only MVG departure board
 
   HTTPClient http;
-  const char *url = (dir == 0) ? API_GERNLINDEN : API_DONNERSB;
+  char url[160];
+  const char *base = (dir == 0) ? API_GERNLINDEN_BASE : API_DONNERSB_BASE;
+  snprintf(url, sizeof(url), "%s%d", base, offsetMin);
+
   http.setTimeout(9000);
   http.useHTTP10(true);
   if (!http.begin(client, url)) {
     strlcpy(lastErr, "HTTP init Fehler", sizeof(lastErr));
     return false;
   }
-  http.addHeader("User-Agent", "ESP32-S3-Gernlinden/1.0");
+  http.addHeader("User-Agent", "ESP32-S3-Gernlinden/1.1");
   http.addHeader("Accept", "application/json");
 
   int code = http.GET();
@@ -255,66 +276,110 @@ static bool fetchDepartures(uint8_t dir) {
   fo["label"]                 = true;
   fo["destination"]           = true;
   fo["platform"]              = true;
+  fo["platformChanged"]       = true;
   fo["plannedDepartureTime"]  = true;
   fo["realtimeDepartureTime"] = true;
   fo["delayInMinutes"]        = true;
   fo["cancelled"]             = true;
+  fo["tripCode"]              = true;
 
   JsonDocument doc;
   DeserializationError err = deserializeJson(doc, http.getStream(), DeserializationOption::Filter(filter));
   http.end();
 
   if (err) {
-    snprintf(lastErr, sizeof(lastErr), "JSON: %s", err.c_str());
+    snprintf(lastErr, sizeof(lastErr), "JSON %s", err.c_str());
     return false;
   }
 
-  int found = 0;
   JsonArray arr = doc.as<JsonArray>();
   for (JsonObject d : arr) {
-    if (found >= MAX_DEP) break;
+    rawItems++;
+    int64_t planMs = d["plannedDepartureTime"] | (int64_t)0;
+    int64_t planSec = planMs / 1000LL;
+    if (planSec > maxPlanSec) maxPlanSec = planSec;
 
     const char *lbl = d["label"] | "";
-    if (strcmp(lbl, "S3") != 0) continue;
-
     const char *dst = d["destination"] | "";
     int plat        = d["platform"] | 0;
+    if (!sbahn_logic::matchesDirection(dir, lbl, dst, plat)) continue;
 
-    if (dir == 0) {
-      // Gernlinden -> München (exclude west-bound Mammendorf / Maisach)
-      bool westBound = (strstr(dst, "Mammendorf") != nullptr) ||
-                       (strstr(dst, "Maisach") != nullptr) ||
-                       (plat == 2);
-      if (westBound) continue;
-    } else {
-      // Donnersbergerbrücke -> Gernlinden (must continue past Olching/Pasing!)
-      bool reachesGernlinden = (strstr(dst, "Mammendorf") != nullptr) ||
-                               (strstr(dst, "Maisach") != nullptr) ||
-                               (strstr(dst, "Gernlinden") != nullptr);
-      if (!reachesGernlinden) continue;
-    }
+    int64_t realMs     = d["realtimeDepartureTime"] | planMs;
+    bool hasDelay      = !d["delayInMinutes"].isNull();
+    int delayRaw       = hasDelay ? (int)(d["delayInMinutes"] | 0) : 0;
+    int delay          = sbahn_logic::computeEffectiveDelay(hasDelay, delayRaw, planMs, realMs);
+    bool cancelled     = d["cancelled"] | false;
+    bool platChanged   = d["platformChanged"] | false;
+    int32_t tripCode   = d["tripCode"] | (int32_t)0;
 
-    int64_t planMs = d["plannedDepartureTime"] | (int64_t)0;
-    int64_t realMs = d["realtimeDepartureTime"] | planMs;
-    int delay      = d["delayInMinutes"].isNull() ? 0 : (int)(d["delayInMinutes"] | 0);
-    bool cancelled = d["cancelled"] | false;
+    Departure cand{};
+    sbahn_logic::safeCopy(cand.dest, sizeof(cand.dest), dst);
+    sbahn_logic::formatClockHHMM((time_t)planSec, cand.planStr, sizeof(cand.planStr));
+    cand.delayMin        = delay;
+    cand.planEpochSec    = planSec;
+    cand.realEpochSec    = (realMs > 0) ? (realMs / 1000LL) : planSec;
+    cand.tripCode        = tripCode;
+    cand.cancelled       = cancelled;
+    cand.platformChanged = platChanged;
 
-    strlcpy(deps[found].dest, dst, sizeof(deps[found].dest));
-    time_t planSec = (time_t)(planMs / 1000LL);
-    String hhmm = formatClockHHMM(planSec);
-    strlcpy(deps[found].planStr, hhmm.c_str(), sizeof(deps[found].planStr));
-    deps[found].delayMin     = delay;
-    deps[found].realEpochSec = realMs / 1000LL;
-    deps[found].cancelled    = cancelled;
-    found++;
+    sbahn_logic::addDepartureUnique(accum, accumCount, MAX_DEP, cand, nowSec);
+  }
+  return true;
+}
+
+static bool fetchDepartures(uint8_t dir) {
+  if (WiFi.status() != WL_CONNECTED) {
+    strlcpy(lastErr, "Kein WLAN", sizeof(lastErr));
+    return false;
   }
 
-  depCount = found;
+  uint32_t t0 = millis();
+  int64_t nowSec = (int64_t)time(nullptr);
+
+  Departure accum[MAX_DEP];
+  int accumCount = 0;
+  int offsetMin = 0;
+  int pagesFetched = 0;
+  bool anyPageOk = false;
+
+  // MVG caps Donnersbergerbrücke responses at ~20-22 items (~20-25 min window),
+  // so paginate forward with a 2-minute overlap until 4 unique S3 trains are found.
+  for (int page = 0; page < MAX_FETCH_PAGES && accumCount < MAX_DEP && offsetMin <= MAX_OFFSET_MIN; page++) {
+    int rawItems = 0;
+    int64_t maxPlanSec = 0;
+    bool ok = fetchDeparturesPage(dir, offsetMin, nowSec, accum, accumCount, rawItems, maxPlanSec);
+    if (!ok) {
+      if (!anyPageOk) return false;
+      Serial.printf("[MVG] Seite %d (off=%d) fehlgeschlagen: %s\n", page, offsetMin, lastErr);
+      break;
+    }
+    anyPageOk = true;
+    pagesFetched++;
+    if (rawItems == 0) break;
+    if (accumCount >= MAX_DEP) break;
+
+    // On Gernlinden (single line), stop if one page already returned empty beyond window
+    int nextOff = sbahn_logic::nextPageOffset(offsetMin, maxPlanSec, nowSec);
+    if (nextOff <= offsetMin) break;
+    offsetMin = nextOff;
+  }
+
+  // Copy into active state only after at least one page succeeded
+  for (int i = 0; i < accumCount; i++) deps[i] = accum[i];
+  depCount = accumCount;
   fetchOk = true;
   lastErr[0] = '\0';
   String clk = currentClockStr();
   strlcpy(lastUpdateStr, clk.c_str(), sizeof(lastUpdateStr));
-  Serial.printf("[MVG] Dir=%u geladen: %d S3-Abfahrten\n", (unsigned)dir, depCount);
+
+  Serial.printf("[MVG] Dir=%u OK in %lu ms (%d S., %d S3, Heap=%lu B)\n",
+                (unsigned)dir, (unsigned long)(millis() - t0),
+                pagesFetched, depCount, (unsigned long)ESP.getFreeHeap());
+  for (int i = 0; i < depCount; i++) {
+    Serial.printf("  #%d %s -> %-18s +%d'%s\n",
+                  i + 1, deps[i].planStr, deps[i].dest,
+                  deps[i].delayMin, deps[i].cancelled ? " [CANCELLED]" : "");
+  }
   return true;
 }
 
@@ -335,7 +400,7 @@ static void drawBoard() {
   g->drawFastHLine(0, 27, LCD_W, COL_HEADER_LN);
 
   // Left switch button
-  bool btnLit = leftBtnFlash && (millis() < leftBtnFlashUntil);
+  bool btnLit = leftBtnFlash && ((int32_t)(leftBtnFlashUntil - millis()) > 0);
   g->fillRoundRect(4, 4, 86, 20, 4, btnLit ? COL_BTN_ACTIVE : COL_BTN_BG);
   g->drawRoundRect(4, 4, 86, 20, 4, COL_BTN_BORDER);
   board.drawCenteredIn(currentDir == 0 ? "< Donnersb." : "< Gernlinden", 4, 86, 10, 1, COL_WHITE);
@@ -350,7 +415,7 @@ static void drawBoard() {
   drawWifiBars(306, 9, WiFi.status() == WL_CONNECTED ? COL_GREEN : COL_RED);
 
   // ── 4 Departure Rows (32 px each, NO Gl.1 pill) ──────────────────────────
-  time_t nowSec = time(nullptr);
+  int64_t nowSec = (int64_t)time(nullptr);
   int16_t y = 29;
 
   if (!fetchOk && depCount == 0) {
@@ -388,12 +453,12 @@ static void drawBoard() {
       g->fillRoundRect(7, y + 6, 30, 20, 4, COL_S3_PURPLE);
       board.drawCenteredIn("S3", 7, 30, y + 12, 1, COL_WHITE);
 
-      // Destination (plenty of room without Gl.1!)
-      char destDisp[24];
-      strlcpy(destDisp, d.dest, sizeof(destDisp));
+      // Destination (glyph-safe truncation so it never overlaps 170px time column)
+      char destDisp[40];
+      sbahn_logic::truncateDisplayText(d.dest, sbahn_logic::MAX_DEST_GLYPHS, destDisp, sizeof(destDisp));
       board.drawText(destDisp, 44, y + 12, 1, d.cancelled ? COL_MUTED : COL_WHITE);
 
-      // Scheduled time (red strikethrough when cancelled)
+      // Scheduled time (double red strikethrough when cancelled)
       board.drawText(d.planStr, 170, y + 12, 1, d.cancelled ? COL_MUTED : COL_WHITE);
       if (d.cancelled) {
         g->drawFastHLine(168, y + 15, 34, COL_RED);
@@ -401,12 +466,8 @@ static void drawBoard() {
       }
 
       // Countdown string
-      char etaBuf[16] = "";
-      if (nowSec > 1700000000) {
-        int mins = (int)((d.realEpochSec - (int64_t)nowSec + 30) / 60);
-        if (mins <= 0) strlcpy(etaBuf, "sofort", sizeof(etaBuf));
-        else snprintf(etaBuf, sizeof(etaBuf), "in %d'", mins);
-      }
+      char etaBuf[16];
+      sbahn_logic::formatEta(d.realEpochSec, nowSec, etaBuf, sizeof(etaBuf));
 
       // Delay badge & ETA
       if (d.cancelled) {
@@ -436,13 +497,21 @@ static void drawBoard() {
   // ── Footer (12 px) ───────────────────────────────────────────────────────
   g->fillRect(0, 160, LCD_W, 12, COL_FOOTER_BG);
   g->drawFastHLine(0, 160, LCD_W, COL_DIVIDER);
-  char foot[64];
-  if (lastErr[0]) {
-    snprintf(foot, sizeof(foot), "Fehler: %s  |  Rechts: Neu", lastErr);
+  char foot[80];
+  uint16_t footCol = COL_MUTED;
+  if (bootHoldStartMs != 0 && (millis() - bootHoldStartMs) >= 1000) {
+    int rem = (int)((BOOT_RESET_HOLD_MS - (millis() - bootHoldStartMs) + 999) / 1000);
+    if (rem < 1) rem = 1;
+    snprintf(foot, sizeof(foot), "BOOT halten: WLAN Reset in %ds...", rem);
+    footCol = COL_AMBER_TXT;
+  } else if (isFetching) {
+    snprintf(foot, sizeof(foot), "Aktualisiere %s...", (currentDir == 0) ? "Gernlinden" : "Donnersb.");
+    footCol = COL_CYAN;
   } else {
-    snprintf(foot, sizeof(foot), "Links: Richtung  |  Rechts: Neu  |  Stand %s", lastUpdateStr);
+    sbahn_logic::formatFooter(lastErr, lastUpdateStr, foot, sizeof(foot));
+    if (lastErr[0]) footCol = COL_AMBER_TXT;
   }
-  board.drawCenteredIn(foot, 0, LCD_W, 162, 1, lastErr[0] ? COL_AMBER_TXT : COL_MUTED);
+  board.drawCenteredIn(foot, 0, LCD_W, 162, 1, footCol);
 
   board.flush();
 }
@@ -452,9 +521,12 @@ void setup() {
   Serial.begin(115200);
   delay(500);
   Serial.println("\n=== Munich S3 Departure Monitor (Gernlinden <-> Donnersb.) ===");
+  Serial.printf("[CFG] LCD_ROTATION=%d (320x172 landscape)\n", LCD_ROTATION);
 
   board.begin();
-  Serial.printf("[LCD] Canvas=%d Touch=%d (320x172 landscape)\n", board.useCanvas ? 1 : 0, board.touchOk ? 1 : 0);
+  Serial.printf("[LCD] Canvas=%d Touch=%d Heap=%lu B\n",
+                board.useCanvas ? 1 : 0, board.touchOk ? 1 : 0,
+                (unsigned long)ESP.getFreeHeap());
 
   if (!connectSavedWifi()) {
     startWifiSetupPortal();
@@ -472,15 +544,31 @@ void loop() {
 
   // Long-press BOOT (GPIO 9) >= 4s -> reset saved Wi-Fi & launch setup portal
   if (digitalRead(BOOT_BTN_PIN) == LOW) {
-    if (bootHoldStartMs == 0) bootHoldStartMs = now;
-    else if (now - bootHoldStartMs >= 4000) {
-      prefs.begin("sbahn", false);
-      prefs.clear();
-      prefs.end();
-      ESP.restart();
+    if (bootHoldStartMs == 0) {
+      bootHoldStartMs = now;
+      lastBootHintSec = -1;
+    } else {
+      uint32_t held = now - bootHoldStartMs;
+      if (held >= BOOT_RESET_HOLD_MS) {
+        Serial.println("[BOOT] 4s gehalten -> WLAN-Daten gelöscht, Neustart...");
+        prefs.begin("sbahn", false);
+        prefs.clear();
+        prefs.end();
+        delay(100);
+        ESP.restart();
+      } else if (appMode == MODE_LIVE && held >= 1000) {
+        int rem = (int)((BOOT_RESET_HOLD_MS - held + 999) / 1000);
+        if (rem != lastBootHintSec) {
+          lastBootHintSec = rem;
+          drawBoard();
+        }
+      }
     }
-  } else {
+  } else if (bootHoldStartMs != 0) {
+    bool hadHint = (lastBootHintSec != -1);
     bootHoldStartMs = 0;
+    lastBootHintSec = -1;
+    if (hadHint && appMode == MODE_LIVE) drawBoard();
   }
 
   if (appMode == MODE_WIFI_SETUP) {
@@ -490,20 +578,38 @@ void loop() {
     return;
   }
 
+  // Non-blocking Wi-Fi reconnect if router dropped out
+  if (WiFi.status() != WL_CONNECTED && (now - lastWifiRetryMs >= WIFI_RETRY_INTERVAL_MS)) {
+    lastWifiRetryMs = now;
+    Serial.println("[WIFI] Verbindung verloren -> reconnect...");
+    WiFi.reconnect();
+  }
+
+  // Clear left button flash promptly once timer expires
+  if (leftBtnFlash && (int32_t)(now - leftBtnFlashUntil) >= 0) {
+    leftBtnFlash = false;
+    drawBoard();
+    lastDrawMs = now;
+  }
+
   // Touch input: ONLY the left button switches direction; right side refreshes
   int16_t tx = 0, ty = 0;
   bool touching = board.readTouch(tx, ty);
   if (touching && !prevTouch) {
     Serial.printf("[TOUCH] x=%d y=%d\n", tx, ty);
-    if (tx < 98 && ty < 40) {
+    if (sbahn_logic::isLeftButtonHit(tx, ty)) {
       currentDir = (currentDir == 0) ? 1 : 0;
       leftBtnFlash = true;
       leftBtnFlashUntil = now + 220;
       depCount = 0;
       fetchOk = false;
+      lastErr[0] = '\0';
+      isFetching = true;
       drawBoard();
       needFetch = true;
     } else {
+      isFetching = true;
+      drawBoard();
       needFetch = true;
     }
   }
@@ -513,7 +619,9 @@ void loop() {
   if (needFetch || (now - lastFetchMs >= REFRESH_INTERVAL_MS)) {
     needFetch = false;
     lastFetchMs = now;
+    isFetching = true;
     fetchDepartures(currentDir);
+    isFetching = false;
     drawBoard();
     lastDrawMs = now;
   }
