@@ -35,6 +35,21 @@ This board uses the **ESP32-C6FH8** (8 MB flash, Wi-Fi 6, BT 5 LE) with a **JD98
 
 ## Apps
 
+### [`cars_eyes`](cars_eyes/)
+
+A full-bleed Pixar *Cars*-style animated cartoon-eyes windshield (**320×172** landscape, built for [Issue #2](https://github.com/schdef/esp32-c6-touch-fun/issues/2)) designed to mount inside a custom LEGO® racing car.
+
+| Normal | Looking Right (IMU) | Turbo Squint | Dizzy Spirals |
+| :---: | :---: | :---: | :---: |
+| <img src="cars_eyes/screenshots/01_normal.png" alt="Cars Eyes Normal" width="185" /> | <img src="cars_eyes/screenshots/02_look_right.png" alt="Cars Eyes Look Right" width="185" /> | <img src="cars_eyes/screenshots/03_turbo_squint.png" alt="Cars Eyes Turbo Squint" width="185" /> | <img src="cars_eyes/screenshots/04_dizzy_spiral.png" alt="Cars Eyes Dizzy" width="185" /> |
+
+- **Smooth animated eyelids & glass sheen:** Anti-aliased curved painted eyelids, layered irises with bounce glow & dual specular highlights, and a dynamic glossy diagonal windshield reflection streak.
+- **QMI8658 IMU reactions:** Auto-calibrates resting windshield angle on boot; pupils steer into turns, sustained acceleration triggers a **"turbo squint"**, and bumps/crashes/rollovers trigger spinning **dizzy spiral eyes** with impact sparkles.
+- **Touch & `BOOT` controls:** Tap left/right eye to **wink**, tap center to **blink** (or wake from dizzy), swipe left/right (or long-press) for **6 eye colors**, swipe up/down for **6 moods**, short-press `BOOT` to re-zero IMU, hold `BOOT` (≥ 1.8 s) for **6 car body paint colors** (saved in NVS).
+- **Quick flash:** `./cars_eyes/flash.sh` (verifies `cars_eyes/bin/SHA256SUMS.txt` and flashes `cars_eyes/bin/cars_eyes_esp32c6_merged.bin` at `0x0`). See [`cars_eyes/README.md`](cars_eyes/README.md) for full details and host-side tests.
+
+---
+
 ### [`sbahn_gernlinden`](sbahn_gernlinden/)
 
 A live Munich **S3** departure monitor for **Gernlinden ↔ Donnersbergerbrücke** (landscape **320×172**, German on-device UI) paired with a **7-part single-color plug-together DB hanging sign ("Zugzielanzeiger")** 3D-printable enclosure for the Bambu Lab P1S — **zero supports and zero multi-color prints required**.
