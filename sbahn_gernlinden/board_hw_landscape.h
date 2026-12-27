@@ -6,6 +6,7 @@
 #include <Arduino_GFX_Library.h>
 
 #include "sbahn_logic.h"
+#include "sbahn_fonts.h"
 
 // ─── Verifizierte Pins Waveshare ESP32-C6-Touch-LCD-1.47 ────────────────────
 #define LCD_SCK        1
@@ -150,6 +151,105 @@ public:
     gfx->setTextColor(col);
     gfx->setCursor(tx, y);
     gfx->print(buf);
+  }
+
+  // ─── Anti-aliased 4-bit RGB565 Bitmap Font Renderer (sbahn_fonts.h) ────────
+  static uint16_t nextUtf8Codepoint(const char *&s) {
+    const uint8_t *p = (const uint8_t *)s;
+    if (!*p) return 0;
+    if (p[0] < 0x80) { s += 1; return p[0]; }
+    if ((p[0] & 0xE0) == 0xC0 && p[1] != 0) {
+      uint16_t cp = ((uint16_t)(p[0] & 0x1F) << 6) | (p[1] & 0x3F);
+      s += 2;
+      return cp;
+    }
+    if ((p[0] & 0xF0) == 0xE0 && p[1] != 0 && p[2] != 0) {
+      uint16_t cp = ((uint16_t)(p[0] & 0x0F) << 12) | ((uint16_t)(p[1] & 0x3F) << 6) | (p[2] & 0x3F);
+      s += 3;
+      return cp;
+    }
+    s += 1;
+    return '?';
+  }
+
+  static const SBahnGlyph *findGlyph(const SBahnFont &font, uint16_t cp) {
+    // Fast ASCII index for 0x20..0x7E
+    if (cp >= 0x20 && cp <= 0x7E) {
+      return &font.glyphs[cp - 0x20];
+    }
+    for (uint16_t i = 95; i < font.glyphCount; i++) {
+      if (font.glyphs[i].codepoint == cp) return &font.glyphs[i];
+    }
+    return &font.glyphs[0]; // space fallback
+  }
+
+  static int16_t measureAAText(const SBahnFont &font, const char *txt) {
+    int16_t w = 0;
+    const char *p = txt ? txt : "";
+    while (*p) {
+      uint16_t cp = nextUtf8Codepoint(p);
+      w += findGlyph(font, cp)->advance;
+    }
+    return w;
+  }
+
+  static inline uint16_t blendRgb565(uint16_t bg, uint16_t fg, uint8_t alpha15) {
+    if (alpha15 == 0) return bg;
+    if (alpha15 >= 15) return fg;
+    uint32_t br = (bg >> 11) & 0x1F;
+    uint32_t bgc = (bg >> 5) & 0x3F;
+    uint32_t bb = bg & 0x1F;
+    uint32_t fr = (fg >> 11) & 0x1F;
+    uint32_t fgc = (fg >> 5) & 0x3F;
+    uint32_t fb = fg & 0x1F;
+    uint32_t r = (br * (15 - alpha15) + fr * alpha15 + 7) / 15;
+    uint32_t g = (bgc * (15 - alpha15) + fgc * alpha15 + 7) / 15;
+    uint32_t b = (bb * (15 - alpha15) + fb * alpha15 + 7) / 15;
+    return (uint16_t)((r << 11) | (g << 5) | b);
+  }
+
+  void drawAAText(const SBahnFont &font, const char *txt, int16_t x, int16_t boxY, int16_t boxH, uint16_t col, int16_t maxRightX = LCD_W) {
+    if (!txt) return;
+    int16_t baseline = boxY + (boxH + (int16_t)font.capHeight) / 2;
+    int16_t cellTop  = baseline - (int16_t)font.ascent;
+    int16_t cursorX  = x;
+    uint16_t *fb     = useCanvas ? canvas->getFramebuffer() : nullptr;
+
+    const char *p = txt;
+    while (*p) {
+      uint16_t cp = nextUtf8Codepoint(p);
+      const SBahnGlyph *g = findGlyph(font, cp);
+      if (cursorX + g->advance > maxRightX) break;
+
+      int16_t gx0 = cursorX + g->xOffset;
+      int16_t gy0 = cellTop + g->yOffset;
+      uint32_t pxIdx = 0;
+
+      for (uint8_t row = 0; row < g->height; row++) {
+        int16_t py = gy0 + row;
+        for (uint8_t colIdx = 0; colIdx < g->width; colIdx++, pxIdx++) {
+          uint8_t byteVal = font.bitmap[g->offset + (pxIdx >> 1)];
+          uint8_t a = (pxIdx & 1) ? (byteVal & 0x0F) : (byteVal >> 4);
+          if (a == 0) continue;
+          int16_t px = gx0 + colIdx;
+          if (px < 0 || px >= LCD_W || py < 0 || py >= LCD_H) continue;
+          if (fb) {
+            uint16_t &dst = fb[(int32_t)py * LCD_W + px];
+            dst = blendRgb565(dst, col, a);
+          } else if (a >= 8) {
+            gfx->drawPixel(px, py, col);
+          }
+        }
+      }
+      cursorX += g->advance;
+    }
+  }
+
+  void drawAACenteredIn(const SBahnFont &font, const char *txt, int16_t x, int16_t w, int16_t boxY, int16_t boxH, uint16_t col) {
+    int16_t tw = measureAAText(font, txt);
+    int16_t tx = x + (w - tw) / 2;
+    if (tx < x) tx = x;
+    drawAAText(font, txt, tx, boxY, boxH, col, x + w);
   }
 
 private:

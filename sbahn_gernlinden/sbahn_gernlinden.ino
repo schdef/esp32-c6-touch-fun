@@ -72,6 +72,8 @@ uint32_t leftBtnFlashUntil = 0;
 
 String savedSsid = "";
 String savedPass = "";
+String cachedWifiOpts = "";
+int lastApClients = -1;
 
 // ─── Time Helpers ───────────────────────────────────────────────────────────
 static String currentClockStr() {
@@ -83,9 +85,12 @@ static String currentClockStr() {
 }
 
 // ─── Captive Wi-Fi Setup Portal ─────────────────────────────────────────────
-static void handleSetupRoot() {
-  String opts = "";
+static void scanNetworksForPortal() {
+  WiFi.mode(WIFI_STA);
+  WiFi.disconnect(false, false);
+  delay(100);
   int n = WiFi.scanNetworks(false, false);
+  cachedWifiOpts = "";
   for (int i = 0; i < n && i < 15; i++) {
     String s = WiFi.SSID(i);
     if (s.length() == 0) continue;
@@ -93,8 +98,16 @@ static void handleSetupRoot() {
     esc.replace("&", "&amp;");
     esc.replace("<", "&lt;");
     esc.replace("\"", "&quot;");
-    opts += "<option value=\"" + esc + "\">" + esc + " (" + String(WiFi.RSSI(i)) + " dBm)</option>";
+    cachedWifiOpts += "<option value=\"" + esc + "\">" + esc + " (" + String(WiFi.RSSI(i)) + " dBm)</option>";
   }
+  WiFi.scanDelete();
+  Serial.printf("[SETUP] WLAN-Scan fertig: %d Netzwerke\n", n);
+}
+
+static void handleSetupRoot() {
+  Serial.printf("[SETUP] HTTP %s %s\n",
+                (cfgServer->method() == HTTP_GET) ? "GET" : "REQ",
+                cfgServer->uri().c_str());
 
   String html = F(
     "<!doctype html><html lang=de><head><meta charset=utf-8>"
@@ -109,8 +122,8 @@ static void handleSetupRoot() {
     "<p>WLAN auswählen oder eingeben, damit Live-Abfahrten von der MVG-API geladen werden:</p>"
     "<form method=POST action=/save>"
   );
-  if (opts.length() > 0) {
-    html += "<select onchange=\"document.getElementById('ssid').value=this.value\"><option value=''>-- WLAN wählen --</option>" + opts + "</select>";
+  if (cachedWifiOpts.length() > 0) {
+    html += "<select onchange=\"document.getElementById('ssid').value=this.value\"><option value=''>-- WLAN wählen --</option>" + cachedWifiOpts + "</select>";
   }
   html += F(
     "<input id=ssid name=ssid maxlength=32 placeholder='WLAN Name (SSID)' required>"
@@ -144,10 +157,16 @@ static void handleSetupSave() {
 
 static void startWifiSetupPortal() {
   appMode = MODE_WIFI_SETUP;
-  WiFi.disconnect(true);
-  WiFi.mode(WIFI_AP_STA);
-  WiFi.softAP("S3-Gernlinden-Setup");
-  delay(100);
+  // Scan BEFORE starting pure WIFI_AP so incoming HTTP requests are never dropped by channel hopping
+  scanNetworksForPortal();
+
+  WiFi.mode(WIFI_AP);
+  WiFi.setSleep(false);
+  IPAddress apIP(192, 168, 4, 1);
+  IPAddress netmask(255, 255, 255, 0);
+  WiFi.softAPConfig(apIP, apIP, netmask);
+  bool apOk = WiFi.softAP("S3-Gernlinden-Setup", nullptr, 1, 0, 4);
+  delay(150);
   IPAddress ip = WiFi.softAPIP();
 
   cfgDns = new DNSServer();
@@ -156,10 +175,15 @@ static void startWifiSetupPortal() {
   cfgServer = new WebServer(80);
   cfgServer->on("/", HTTP_GET, handleSetupRoot);
   cfgServer->on("/save", HTTP_POST, handleSetupSave);
+  cfgServer->on("/favicon.ico", HTTP_GET, []() { cfgServer->send(204); });
   cfgServer->onNotFound(handleSetupRoot);
   cfgServer->begin();
 
-  Serial.printf("[SETUP] WLAN-Portal aktiv: S3-Gernlinden-Setup @ %s\n", ip.toString().c_str());
+  lastApClients = WiFi.softAPgetStationNum();
+  Serial.printf("[SETUP] AP=%s SSID='S3-Gernlinden-Setup' CH=1 IP=%s MAC=%s\n",
+                apOk ? "OK" : "FEHLER",
+                ip.toString().c_str(),
+                WiFi.softAPmacAddress().c_str());
 }
 
 static void drawWifiSetupScreen() {
@@ -168,19 +192,22 @@ static void drawWifiSetupScreen() {
   g->fillRect(0, 0, LCD_W, 30, COL_HEADER_BG);
   g->drawFastHLine(0, 29, LCD_W, COL_HEADER_LN);
 
-  g->fillRoundRect(8, 5, 30, 20, 4, COL_S3_PURPLE);
-  board.drawCenteredIn("S3", 8, 30, 11, 1, COL_WHITE);
-  board.drawCenteredIn("WLAN-Einrichtung erforderlich", 42, LCD_W - 48, 11, 1, COL_WHITE);
+  g->fillRoundRect(6, 4, 32, 22, 4, COL_S3_PURPLE);
+  board.drawAACenteredIn(FONT_BOLD, "S3", 6, 32, 4, 22, COL_WHITE);
+  board.drawAACenteredIn(FONT_HDR, "WLAN-Einrichtung erforderlich", 42, LCD_W - 46, 0, 29, COL_WHITE);
 
-  board.drawCenteredIn("1. Mit WLAN verbinden:", 0, LCD_W, 48, 1, COL_MUTED);
-  g->fillRoundRect(36, 62, LCD_W - 72, 26, 6, COL_BTN_BG);
-  g->drawRoundRect(36, 62, LCD_W - 72, 26, 6, COL_BTN_BORDER);
-  board.drawCenteredIn("S3-Gernlinden-Setup", 36, LCD_W - 72, 71, 1, COL_AMBER_TXT);
+  board.drawAACenteredIn(FONT_HDR, "1. Mit WLAN verbinden:", 0, LCD_W, 38, 16, COL_MUTED);
+  g->fillRoundRect(30, 56, LCD_W - 60, 28, 6, COL_BTN_BG);
+  g->drawRoundRect(30, 56, LCD_W - 60, 28, 6, COL_BTN_BORDER);
+  board.drawAACenteredIn(FONT_BOLD, "S3-Gernlinden-Setup", 30, LCD_W - 60, 56, 28, COL_AMBER_TXT);
 
-  board.drawCenteredIn("2. Im Browser öffnen:", 0, LCD_W, 102, 1, COL_MUTED);
-  board.drawCenteredIn("http://192.168.4.1", 0, LCD_W, 118, 2, COL_CYAN);
+  board.drawAACenteredIn(FONT_HDR, "2. Im Browser öffnen:", 0, LCD_W, 92, 16, COL_MUTED);
+  board.drawAACenteredIn(FONT_BOLD, "http://192.168.4.1", 0, LCD_W, 110, 24, COL_CYAN);
 
-  board.drawCenteredIn("3. Heim-WLAN speichern -> Neustart", 0, LCD_W, 148, 1, COL_GREEN);
+  int clients = WiFi.softAPgetStationNum();
+  char st[48];
+  snprintf(st, sizeof(st), "AP aktiv (CH 1) | Verbunden: %d", clients);
+  board.drawAACenteredIn(FONT_HDR, st, 0, LCD_W, 144, 18, clients > 0 ? COL_GREEN : COL_MUTED);
   board.flush();
 }
 
@@ -189,12 +216,12 @@ static void drawConnectingScreen(const char *msg) {
   g->fillScreen(COL_SCREEN_BG);
   g->fillRect(0, 0, LCD_W, 30, COL_HEADER_BG);
   g->drawFastHLine(0, 29, LCD_W, COL_HEADER_LN);
-  g->fillRoundRect(8, 5, 30, 20, 4, COL_S3_PURPLE);
-  board.drawCenteredIn("S3", 8, 30, 11, 1, COL_WHITE);
-  board.drawCenteredIn("Gernlinden <-> Donnersb.", 42, LCD_W - 48, 11, 1, COL_WHITE);
+  g->fillRoundRect(6, 4, 32, 22, 4, COL_S3_PURPLE);
+  board.drawAACenteredIn(FONT_BOLD, "S3", 6, 32, 4, 22, COL_WHITE);
+  board.drawAACenteredIn(FONT_HDR, "Gernlinden → München", 42, LCD_W - 46, 0, 29, COL_WHITE);
 
-  board.drawCenteredIn(msg, 0, LCD_W, 82, 1, COL_AMBER_TXT);
-  board.drawCenteredIn("BOOT 4s halten = WLAN Setup", 0, LCD_W, 148, 1, COL_MUTED);
+  board.drawAACenteredIn(FONT_UI, msg, 0, LCD_W, 74, 24, COL_AMBER_TXT);
+  board.drawAACenteredIn(FONT_HDR, "BOOT 4s halten = WLAN Setup", 0, LCD_W, 144, 18, COL_MUTED);
   board.flush();
 }
 
@@ -395,40 +422,40 @@ static void drawBoard() {
   Arduino_GFX *g = board.gfx;
   g->fillScreen(COL_SCREEN_BG);
 
-  // ── Header (28 px, DB Navy) ──────────────────────────────────────────────
-  g->fillRect(0, 0, LCD_W, 28, COL_HEADER_BG);
-  g->drawFastHLine(0, 27, LCD_W, COL_HEADER_LN);
+  // ── Header (30 px, DB Navy, crisp Helvetica Neue) ────────────────────────
+  g->fillRect(0, 0, LCD_W, 30, COL_HEADER_BG);
+  g->drawFastHLine(0, 29, LCD_W, COL_HEADER_LN);
 
   // Left switch button
   bool btnLit = leftBtnFlash && ((int32_t)(leftBtnFlashUntil - millis()) > 0);
-  g->fillRoundRect(4, 4, 86, 20, 4, btnLit ? COL_BTN_ACTIVE : COL_BTN_BG);
-  g->drawRoundRect(4, 4, 86, 20, 4, COL_BTN_BORDER);
-  board.drawCenteredIn(currentDir == 0 ? "< Donnersb." : "< Gernlinden", 4, 86, 10, 1, COL_WHITE);
+  g->fillRoundRect(3, 4, 84, 22, 4, btnLit ? COL_BTN_ACTIVE : COL_BTN_BG);
+  g->drawRoundRect(3, 4, 84, 22, 4, COL_BTN_BORDER);
+  board.drawAACenteredIn(FONT_HDR, currentDir == 0 ? "< Donnersb." : "< Gernlinden", 3, 84, 4, 22, COL_WHITE);
 
   // Title
-  const char *title = (currentDir == 0) ? "Gernlinden -> München" : "Donnersb. -> Gernlinden";
-  board.drawCenteredIn(title, 92, 178, 10, 1, COL_WHITE);
+  const char *title = (currentDir == 0) ? "Gernlinden → München" : "Donnersb. → Gernlinden";
+  board.drawAACenteredIn(FONT_HDR, title, 90, 166, 0, 29, COL_WHITE);
 
   // Clock & Wi-Fi bars
   String clk = currentClockStr();
-  board.drawText(clk.c_str(), 272, 10, 1, COL_AMBER_TXT);
+  board.drawAAText(FONT_HDR, clk.c_str(), 266, 0, 29, COL_AMBER_TXT);
   drawWifiBars(306, 9, WiFi.status() == WL_CONNECTED ? COL_GREEN : COL_RED);
 
-  // ── 4 Departure Rows (32 px each, NO Gl.1 pill) ──────────────────────────
+  // ── 4 Departure Rows (31 px each, ~55% bigger anti-aliased text, NO Gl.1) ─
   int64_t nowSec = (int64_t)time(nullptr);
-  int16_t y = 29;
+  int16_t y = 30;
 
   if (!fetchOk && depCount == 0) {
-    board.drawCenteredIn(lastErr[0] ? lastErr : "Lade MVG Live-Daten...", 0, LCD_W, 84, 1, COL_AMBER_TXT);
-    board.drawCenteredIn("Rechts tippen: Neu laden", 0, LCD_W, 104, 1, COL_MUTED);
+    board.drawAACenteredIn(FONT_UI, lastErr[0] ? lastErr : "Lade MVG Live-Daten...", 0, LCD_W, 68, 24, COL_AMBER_TXT);
+    board.drawAACenteredIn(FONT_HDR, "Rechts tippen: Neu laden", 0, LCD_W, 102, 18, COL_MUTED);
   } else if (depCount == 0) {
-    board.drawCenteredIn("Keine S3-Abfahrten gefunden", 0, LCD_W, 84, 1, COL_MUTED);
+    board.drawAACenteredIn(FONT_UI, "Keine S3-Abfahrten gefunden", 0, LCD_W, 74, 24, COL_MUTED);
   } else {
     for (int i = 0; i < MAX_DEP; i++) {
       if (i >= depCount) {
-        g->fillRect(0, y, LCD_W, 32, (i % 2 == 0) ? COL_ROW_EVEN : COL_ROW_ODD);
-        g->drawFastHLine(0, y + 32, LCD_W, COL_DIVIDER);
-        y += 33;
+        g->fillRect(0, y, LCD_W, 31, (i % 2 == 0) ? COL_ROW_EVEN : COL_ROW_ODD);
+        g->drawFastHLine(0, y + 31, LCD_W, COL_DIVIDER);
+        y += 32;
         continue;
       }
 
@@ -445,24 +472,22 @@ static void drawBoard() {
         accent = COL_GREEN;
       }
 
-      g->fillRect(0, y, LCD_W, 32, bg);
-      g->fillRect(0, y, 3, 32, accent);
-      g->drawFastHLine(0, y + 32, LCD_W, COL_DIVIDER);
+      g->fillRect(0, y, LCD_W, 31, bg);
+      g->fillRect(0, y, 4, 31, accent);
+      g->drawFastHLine(0, y + 31, LCD_W, COL_DIVIDER);
 
       // S3 purple badge
-      g->fillRoundRect(7, y + 6, 30, 20, 4, COL_S3_PURPLE);
-      board.drawCenteredIn("S3", 7, 30, y + 12, 1, COL_WHITE);
+      g->fillRoundRect(7, y + 5, 32, 22, 4, COL_S3_PURPLE);
+      board.drawAACenteredIn(FONT_BOLD, "S3", 7, 32, y + 5, 22, COL_WHITE);
 
-      // Destination (glyph-safe truncation so it never overlaps 170px time column)
-      char destDisp[40];
-      sbahn_logic::truncateDisplayText(d.dest, sbahn_logic::MAX_DEST_GLYPHS, destDisp, sizeof(destDisp));
-      board.drawText(destDisp, 44, y + 12, 1, d.cancelled ? COL_MUTED : COL_WHITE);
+      // Destination (clipped cleanly before 168px time column)
+      board.drawAAText(FONT_UI, d.dest, 45, y, 31, d.cancelled ? COL_MUTED : COL_WHITE, 164);
 
-      // Scheduled time (double red strikethrough when cancelled)
-      board.drawText(d.planStr, 170, y + 12, 1, d.cancelled ? COL_MUTED : COL_WHITE);
+      // Scheduled time (bold, double red strikethrough when cancelled)
+      board.drawAAText(FONT_BOLD, d.planStr, 168, y, 31, d.cancelled ? COL_MUTED : COL_WHITE);
       if (d.cancelled) {
-        g->drawFastHLine(168, y + 15, 34, COL_RED);
-        g->drawFastHLine(168, y + 16, 34, COL_RED);
+        g->drawFastHLine(166, y + 15, 40, COL_RED);
+        g->drawFastHLine(166, y + 16, 40, COL_RED);
       }
 
       // Countdown string
@@ -471,32 +496,32 @@ static void drawBoard() {
 
       // Delay badge & ETA
       if (d.cancelled) {
-        g->fillRoundRect(208, y + 6, 104, 20, 4, COL_RED_DARK);
-        board.drawCenteredIn("FÄLLT AUS", 208, 104, y + 12, 1, COL_WHITE);
+        g->fillRoundRect(214, y + 4, 100, 23, 4, COL_RED_DARK);
+        board.drawAACenteredIn(FONT_BOLD, "FÄLLT AUS", 214, 100, y + 5, 22, COL_WHITE);
       } else if (d.delayMin >= 5) {
         char dbuf[12];
         snprintf(dbuf, sizeof(dbuf), "+%d'", d.delayMin);
-        g->fillRoundRect(208, y + 7, 36, 18, 4, COL_RED_DARK);
-        board.drawCenteredIn(dbuf, 208, 36, y + 12, 1, COL_WHITE);
-        board.drawText(etaBuf, 252, y + 12, 1, COL_RED);
+        g->fillRoundRect(214, y + 5, 40, 22, 4, COL_RED_DARK);
+        board.drawAACenteredIn(FONT_BOLD, dbuf, 214, 40, y + 5, 22, COL_WHITE);
+        board.drawAAText(FONT_UI, etaBuf, 261, y, 31, COL_RED);
       } else if (d.delayMin > 0) {
         char dbuf[12];
         snprintf(dbuf, sizeof(dbuf), "+%d'", d.delayMin);
-        g->fillRoundRect(208, y + 7, 36, 18, 4, COL_AMBER);
-        board.drawCenteredIn(dbuf, 208, 36, y + 12, 1, COL_BLACK);
-        board.drawText(etaBuf, 252, y + 12, 1, COL_AMBER_TXT);
+        g->fillRoundRect(214, y + 5, 40, 22, 4, COL_AMBER);
+        board.drawAACenteredIn(FONT_BOLD, dbuf, 214, 40, y + 5, 22, COL_BLACK);
+        board.drawAAText(FONT_UI, etaBuf, 261, y, 31, COL_AMBER_TXT);
       } else {
-        g->fillCircle(222, y + 16, 3, COL_GREEN);
-        board.drawText(etaBuf, 252, y + 12, 1, COL_GREEN);
+        g->fillCircle(234, y + 16, 4, COL_GREEN);
+        board.drawAAText(FONT_UI, etaBuf, 261, y, 31, COL_GREEN);
       }
 
-      y += 33;
+      y += 32;
     }
   }
 
-  // ── Footer (12 px) ───────────────────────────────────────────────────────
-  g->fillRect(0, 160, LCD_W, 12, COL_FOOTER_BG);
-  g->drawFastHLine(0, 160, LCD_W, COL_DIVIDER);
+  // ── Footer (14 px) ───────────────────────────────────────────────────────
+  g->fillRect(0, 158, LCD_W, 14, COL_FOOTER_BG);
+  g->drawFastHLine(0, 158, LCD_W, COL_DIVIDER);
   char foot[80];
   uint16_t footCol = COL_MUTED;
   if (bootHoldStartMs != 0 && (millis() - bootHoldStartMs) >= 1000) {
@@ -511,7 +536,7 @@ static void drawBoard() {
     sbahn_logic::formatFooter(lastErr, lastUpdateStr, foot, sizeof(foot));
     if (lastErr[0]) footCol = COL_AMBER_TXT;
   }
-  board.drawCenteredIn(foot, 0, LCD_W, 162, 1, footCol);
+  board.drawCenteredIn(foot, 0, LCD_W, 161, 1, footCol);
 
   board.flush();
 }
@@ -574,7 +599,13 @@ void loop() {
   if (appMode == MODE_WIFI_SETUP) {
     if (cfgDns)    cfgDns->processNextRequest();
     if (cfgServer) cfgServer->handleClient();
-    delay(15);
+    int c = WiFi.softAPgetStationNum();
+    if (c != lastApClients) {
+      lastApClients = c;
+      Serial.printf("[SETUP] Verbundene Geräte: %d\n", c);
+      drawWifiSetupScreen();
+    }
+    delay(10);
     return;
   }
 
