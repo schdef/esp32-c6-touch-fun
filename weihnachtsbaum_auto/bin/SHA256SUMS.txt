@@ -1,0 +1,2 @@
+b8f4a5248c4dc2eb8ef0821a32de7a3e5ea24bf6838d785c4029b436179320b9  weihnachtsbaum_auto.ino.bin
+91075798adcd4bd0bf385c9114bd2ac3e13cc43f453a87acbdb6520b7f875373  weihnachtsbaum_auto_esp32c6_merged.bin

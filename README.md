@@ -171,6 +171,40 @@ arduino-cli upload \
 
 ---
 
+### [`weihnachtsbaum_auto`](weihnachtsbaum_auto/)
+
+An interactive festive scene (portrait **172×320**, German on-device UI) featuring an animated Christmas tree, accumulating snow on its branches, shake-to-snowfall physics, and a red retro VW Käfer driving along the snowy road in front.
+
+- **Accumulating snow & shake physics (QMI8658 @ `0x6B`, `8192 LSB/g`):** Snow softly settles and builds up on the tree branches. Shake the board to trigger a blizzard — the tree wobbles and the piled-up snow falls off in clumps.
+- **Passing red VW Käfer:** Drives across the foreground road with glowing headlight cone, spinning wheels, and exhaust puffs.
+- **Touch interaction (AXS5106L @ `0x63`):** Tap anywhere to call the car immediately or make it honk (`"TUUUT!"`) with colorful sparks.
+
+#### Flash prebuilt binary
+
+Using the single merged image (`0x0`, ready to flash directly):
+
+```bash
+esptool --chip esp32c6 --port /dev/cu.usbmodem101 --baud 921600 \
+  write-flash 0x0 weihnachtsbaum_auto/bin/weihnachtsbaum_auto_esp32c6_merged.bin
+```
+
+*(The standalone application binary is also included at `weihnachtsbaum_auto/bin/weihnachtsbaum_auto.ino.bin` for flashing at offset `0x10000`, with checksums in `weihnachtsbaum_auto/bin/SHA256SUMS.txt`.)*
+
+#### Build & flash from source (`arduino-cli`)
+
+```bash
+arduino-cli compile \
+  --fqbn "esp32:esp32:esp32c6:CDCOnBoot=cdc,FlashSize=8M,PartitionScheme=default_8MB" \
+  weihnachtsbaum_auto
+
+arduino-cli upload \
+  --fqbn "esp32:esp32:esp32c6:CDCOnBoot=cdc,FlashSize=8M,PartitionScheme=default_8MB" \
+  -p /dev/cu.usbmodem101 \
+  weihnachtsbaum_auto
+```
+
+---
+
 ### [`hello_christmas`](hello_christmas/)
 
 A festive hardware verification demo (German on-device UI) that exercises the display, capacitive touch screen, and IMU all at once:
