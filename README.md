@@ -35,6 +35,24 @@ This board uses the **ESP32-C6FH8** (8 MB flash, Wi-Fi 6, BT 5 LE) with a **JD98
 
 ## Apps
 
+### [`treasure_chest_riddles`](treasure_chest_riddles/)
+
+An eye-free **5-in-1 treasure chest escape-box suite** (**320×172** landscape) combining **5 distinct gyroscope + touch riddles** into one unified app with NVS seal persistence and a **Grand Vault Finale**.
+
+| Vault Launcher | 1. Tresor-Schloss | 2. Kompass-Siegel | 3. Zahnrad-Labyrinth |
+| :---: | :---: | :---: | :---: |
+| <img src="treasure_chest_riddles/screenshots/00_launcher.png" alt="Treasure Chest Launcher" width="185" /> | <img src="treasure_chest_riddles/screenshots/01_safe_dial.png" alt="Safe Dial Lock" width="185" /> | <img src="treasure_chest_riddles/screenshots/02_compass_rune.png" alt="Compass Rune Seal" width="185" /> | <img src="treasure_chest_riddles/screenshots/03_gear_maze.png" alt="Gear Maze" width="185" /> |
+
+| 4. Runen-Cipher | 5. Alchemisten-Waage | Vault Unlocked Finale |
+| :---: | :---: | :---: |
+| <img src="treasure_chest_riddles/screenshots/04_rune_cipher.png" alt="Rune Cipher" width="210" /> | <img src="treasure_chest_riddles/screenshots/05_alchemy_scale.png" alt="Alchemy Scale" width="210" /> | <img src="treasure_chest_riddles/screenshots/06_vault_unlocked.png" alt="Vault Unlocked" width="210" /> |
+
+- **All 5 riddles in one box:** *Tresor-Schloss* (gyro Roman safe dial), *Kompass-Siegel* (steady astrolabe rune lock), *Zahnrad-Labyrinth* (tilt gear maze + pause/reverse levers), *Runen-Cipher* (BFS circuit tiles + gyro hologram clues), and *Alchemisten-Waage* (balance beam + touch-and-tilt potion pouring).
+- **Full 6-DOF QMI8658:** Enables both accelerometer and gyroscope (`±512 dps`, startup bias calibration); hold `BOOT` (`≥ 1.5 s`) inside a puzzle to re-zero or on the launcher to reset progress.
+- **Quick flash:** `./treasure_chest_riddles/flash.sh` (verifies `bin/SHA256SUMS.txt` and flashes `treasure_chest_riddles_esp32c6_merged.bin` at `0x0`). See [`treasure_chest_riddles/README.md`](treasure_chest_riddles/README.md) for controls, concept mockups, and host-side tests.
+
+---
+
 ### [`cars_eyes`](cars_eyes/)
 
 A full-bleed Pixar *Cars*-style animated cartoon-eyes windshield (**320×172** landscape, built for [Issue #2](https://github.com/schdef/esp32-c6-touch-fun/issues/2)) designed to mount inside a custom LEGO® racing car.

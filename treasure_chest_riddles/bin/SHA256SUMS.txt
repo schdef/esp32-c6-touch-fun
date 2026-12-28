@@ -1,0 +1,2 @@
+629671df4c9ddfc2870c0410ee32e828622aa9a19cff14568e1343db773a59a9  treasure_chest_riddles.ino.bin
+3d47b8ab93198ca20bd343760b015e4ba4265ca67dc08b80be5a6360e64bd9b8  treasure_chest_riddles_esp32c6_merged.bin
