@@ -1,0 +1,2 @@
+79853112524834544c1c549e5b7b7d678874545e46d3be3f9843a2ab2b91ba99  starfighter_pilot.ino.bin
+6abf64a0a5fc1d5b708aff4ac42958e604579de18ba2c9881161979fcfb884b0  starfighter_pilot_esp32c6_merged.bin

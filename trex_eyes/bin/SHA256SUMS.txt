@@ -1,0 +1,2 @@
+cad96c85eacb8892d497acbedaf82c66a28250961ed7abadf605238905bfc817  trex_eyes.ino.bin
+3403568dc6f59a26b2ca141c0f29b280d6ce4f2ab92b0fbc1eb90011c8741ffb  trex_eyes_esp32c6_merged.bin

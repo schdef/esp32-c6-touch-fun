@@ -1,0 +1,2 @@
+6f0cca68c5aa08d653f11b63d3e601a2ea7a7a1d35f825663b87f86895c257b7  dragon_eyes.ino.bin
+b065274e89ed6402c6bb85e8d26afc15095a6aebc5e35b546b432986ddfde812  dragon_eyes_esp32c6_merged.bin

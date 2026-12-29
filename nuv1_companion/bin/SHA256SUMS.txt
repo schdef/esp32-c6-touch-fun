@@ -1,0 +1,2 @@
+8fc19b61d3653f2dff81c6df3f9741102da981bccc432f8b54bbbea2efd1dc35  nuv1_companion.ino.bin
+e5ee23c7fdd482d9241c9c27285482baddb8e077e52ffd02ad85dce1871a1364  nuv1_companion_esp32c6_merged.bin

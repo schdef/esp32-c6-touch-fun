@@ -68,6 +68,63 @@ A full-bleed Pixar *Cars*-style animated cartoon-eyes windshield (**320×172** l
 
 ---
 
+### Interactive LEGO® & Toy Apps (`#1`, `#3`–`#10`)
+
+Nine additional self-contained Arduino apps implementing feature issues [#1](https://github.com/schdef/esp32-c6-touch-fun/issues/1) and [#3](https://github.com/schdef/esp32-c6-touch-fun/issues/3)–[#10](https://github.com/schdef/esp32-c6-touch-fun/issues/10) (alongside [`cars_eyes`](cars_eyes/) above for [#2](https://github.com/schdef/esp32-c6-touch-fun/issues/2)) with full **QMI8658 6-axis IMU** (accel + gyro), **AXS5106L capacitive touch**, verified landscape orientation (`rotation = 1`, USB-C right), and **BOOT (GPIO 9)** interactivity. Each folder contains standalone source code (`<app>.ino` + `board_hw.h`), a `mockup.jpg` preview, and ready-to-flash prebuilt binaries with verified `bin/SHA256SUMS.txt` (`bin/<app>.ino.bin` and compact `bin/<app>_esp32c6_merged.bin`).
+
+| # | App Folder | Orientation | Highlights & Controls | Merged Flash Binary (`0x0`) |
+| --- | --- | --- | --- | --- |
+| [#1](https://github.com/schdef/esp32-c6-touch-fun/issues/1) | [`nuv1_companion`](nuv1_companion/) | Portrait `172×320` | Glowing procedural buddy, blink/saccades, pet/poke/shake/flip, **ESP-NOW** peer greeting & 2-screen Pong, solo Pong (`Hold BOOT`), optional piezo on `GPIO 7` | `nuv1_companion/bin/nuv1_companion_esp32c6_merged.bin` |
+| [#2](https://github.com/schdef/esp32-c6-touch-fun/issues/2) | [`cars_eyes`](cars_eyes/) | Landscape `320×172` | *See full section above* — Pixar *Cars*-style windshield eyes, host-tested logic, 10 rendered screenshots, `./cars_eyes/flash.sh` | `cars_eyes/bin/cars_eyes_esp32c6_merged.bin` |
+| [#3](https://github.com/schdef/esp32-c6-touch-fun/issues/3) | [`minecraft_block`](minecraft_block/) | Landscape `320×172` | 3 swipeable modes: **Mob Face** (Creeper TNT explosion, Enderman, Axolotl), **Pixel Furnace** + Redstone timer, **Mini-Miner** game with NVS high score | `minecraft_block/bin/minecraft_block_esp32c6_merged.bin` |
+| [#4](https://github.com/schdef/esp32-c6-touch-fun/issues/4) | [`dragon_eyes`](dragon_eyes/) | Landscape `320×172` | Reptilian eyes with dynamic vertical slit pupils, IMU swoop focus, ember snort on tap, purr on hold, rage-glow on shake, 4 elements (`BOOT`/swipe) | `dragon_eyes/bin/dragon_eyes_esp32c6_merged.bin` |
+| [#5](https://github.com/schdef/esp32-c6-touch-fun/issues/5) | [`mech_visor`](mech_visor/) | Landscape `320×172` | Cybernetic HUD visor, IMU scanning, tap targeting reticle (`LOCK X,Y`), flip upside down for glitch `SYSTEM REBOOT`, shake overdrive, 4 modes | `mech_visor/bin/mech_visor_esp32c6_merged.bin` |
+| [#6](https://github.com/schdef/esp32-c6-touch-fun/issues/6) | [`mimic_chest`](mimic_chest/) | Landscape `320×172` | Mismatched yellow monster eyes behind chattering teeth, sneaky tilt peek, shake panic, tap lower center to toss & chomp a spinning gold coin, 3 themes | `mimic_chest/bin/mimic_chest_esp32c6_merged.bin` |
+| [#7](https://github.com/schdef/esp32-c6-touch-fun/issues/7) | [`starfighter_pilot`](starfighter_pilot/) | Landscape `320×172` | Alien pilot in front canopy with 3D radial starfield, IMU bank lean, hyper-speed warp streaks, shake barrel-roll dizzy face, tap to fire twin lasers | `starfighter_pilot/bin/starfighter_pilot_esp32c6_merged.bin` |
+| [#8](https://github.com/schdef/esp32-c6-touch-fun/issues/8) | [`ghost_trap`](ghost_trap/) | Portrait `172×320` | 2D gravity-vector physics neon slime ghost sliding & squashing against walls, slime drip trails, shake pinball bounce, tap lightning zap, 3 palettes | `ghost_trap/bin/ghost_trap_esp32c6_merged.bin` |
+| [#9](https://github.com/schdef/esp32-c6-touch-fun/issues/9) | [`slime_capsule`](slime_capsule/) | Portrait `172×320` | Real-time spring-wave sloshing lab slime, floating blinking eyes, fizzy bubbles, poke/drag waves, flip upside down to morph 5 neon colors | `slime_capsule/bin/slime_capsule_esp32c6_merged.bin` |
+| [#10](https://github.com/schdef/esp32-c6-touch-fun/issues/10) | [`trex_eyes`](trex_eyes/) | Landscape `320×172` | Amber predator eyes under heavy brow ridges, IMU jaw-tilt tracking, stomp/shock roaring glare, pet brow for happy squint + hearts, 3 dino skins | `trex_eyes/bin/trex_eyes_esp32c6_merged.bin` |
+
+#### Concept Mockups
+
+| `#1` [`nuv1_companion`](nuv1_companion/) | `#3` [`minecraft_block`](minecraft_block/) | `#4` [`dragon_eyes`](dragon_eyes/) | `#5` [`mech_visor`](mech_visor/) | `#6` [`mimic_chest`](mimic_chest/) |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="nuv1_companion/mockup.jpg" alt="Nuv1 Companion Mockup" width="160" /> | <img src="minecraft_block/mockup.jpg" alt="Minecraft Block Mockup" width="160" /> | <img src="dragon_eyes/mockup.jpg" alt="Dragon Eyes Mockup" width="160" /> | <img src="mech_visor/mockup.jpg" alt="Mech Visor Mockup" width="160" /> | <img src="mimic_chest/mockup.jpg" alt="Mimic Chest Mockup" width="160" /> |
+| **Portrait** · Pet, shake, ESP-NOW Pong | **Landscape** · Mobs, furnace, miner | **Landscape** · Slit pupils, fire rage | **Landscape** · Lock-on, flip reboot | **Landscape** · Sneaky peek, coin chomp |
+
+| `#7` [`starfighter_pilot`](starfighter_pilot/) | `#8` [`ghost_trap`](ghost_trap/) | `#9` [`slime_capsule`](slime_capsule/) | `#10` [`trex_eyes`](trex_eyes/) |
+| :---: | :---: | :---: | :---: |
+| <img src="starfighter_pilot/mockup.jpg" alt="Starfighter Pilot Mockup" width="160" /> | <img src="ghost_trap/mockup.jpg" alt="Ghost Trap Mockup" width="160" /> | <img src="slime_capsule/mockup.jpg" alt="Slime Capsule Mockup" width="160" /> | <img src="trex_eyes/mockup.jpg" alt="T-Rex Eyes Mockup" width="160" /> |
+| **Landscape** · Bank lean, warp, lasers | **Portrait** · Gravity ghost, zap | **Portrait** · Slosh wave, color flip | **Landscape** · Stomp roar, pet calm |
+
+#### Flash any interactive app (prebuilt binary)
+
+Replace `<app>` with any folder name from the table above (e.g. `dragon_eyes`, `minecraft_block`, `ghost_trap`):
+
+```bash
+esptool --chip esp32c6 --port /dev/cu.usbmodem101 --baud 921600 \
+  write-flash 0x0 <app>/bin/<app>_esp32c6_merged.bin
+```
+
+*(Standalone application binaries are also saved at `<app>/bin/<app>.ino.bin` for flashing at offset `0x10000`, with checksums in `<app>/bin/SHA256SUMS.txt`.)*
+
+#### Build & flash any interactive app from source (`arduino-cli`)
+
+Requires `esp32:esp32` board core and `GFX Library for Arduino` (no extra third-party libraries needed):
+
+```bash
+arduino-cli compile \
+  --fqbn "esp32:esp32:esp32c6:CDCOnBoot=cdc,FlashSize=8M,PartitionScheme=default_8MB" \
+  <app>
+
+arduino-cli upload \
+  --fqbn "esp32:esp32:esp32c6:CDCOnBoot=cdc,FlashSize=8M,PartitionScheme=default_8MB" \
+  -p /dev/cu.usbmodem101 \
+  <app>
+```
+
+---
+
 ### [`sbahn_gernlinden`](sbahn_gernlinden/)
 
 A live Munich **S3** departure monitor for **Gernlinden ↔ Donnersbergerbrücke** (landscape **320×172**, German on-device UI) paired with a **7-part single-color plug-together DB hanging sign ("Zugzielanzeiger")** 3D-printable enclosure for the Bambu Lab P1S — **zero supports and zero multi-color prints required**.

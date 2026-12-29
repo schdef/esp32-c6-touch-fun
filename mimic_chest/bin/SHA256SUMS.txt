@@ -1,0 +1,2 @@
+ebb46b3bf0448f51f8bf806e652c9985b1e1d4f8dcad27ceffc3d099b9cb492f  mimic_chest.ino.bin
+fc0aa4a8ca22e86f48de1876b986d13bb5357f37b2ec49f23917e70a538c3d6f  mimic_chest_esp32c6_merged.bin

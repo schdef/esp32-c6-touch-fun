@@ -1,0 +1,2 @@
+aee18915421932e2547d515032dfdbf07fe5c64fdc9d8abf8ce3d4bb015b77d1  slime_capsule.ino.bin
+ad72fdfb30e584f675af494b2afa97213790a4380a5427cfbd0a78d8ee4370dd  slime_capsule_esp32c6_merged.bin

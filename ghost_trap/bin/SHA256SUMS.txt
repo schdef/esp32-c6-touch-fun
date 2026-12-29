@@ -1,0 +1,2 @@
+979b27b7e6eaacfa5eb5c501bd4d722c43af55501d2503bcf2d3451c8abc28d0  ghost_trap.ino.bin
+3b7135bc2b1de3b4747360443129a0b02c196d4a4b6332af88d3c9f677b39410  ghost_trap_esp32c6_merged.bin

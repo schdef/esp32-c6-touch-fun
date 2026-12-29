@@ -1,0 +1,2 @@
+638ac3c3df0661c042823c9d63fa7bbbd18e898fc012f9cf45ff27bcbd6a88fa  minecraft_block.ino.bin
+4f391104956c604777e4a5e1a18e6849a44ea498849fdf5a9444b9ae472f42b0  minecraft_block_esp32c6_merged.bin
